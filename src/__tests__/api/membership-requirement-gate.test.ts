@@ -183,7 +183,8 @@ describe('membership requirement gate - route enforcement', () => {
 
     it('rejects a free registration when the user has no qualifying membership', async () => {
       const supabaseFrom = jest.fn()
-        .mockReturnValueOnce(buildRegistrationLookup()) // registrations select
+        .mockReturnValueOnce(buildRegistrationLookup()) // registrations select (server-side price lookup)
+        .mockReturnValueOnce(buildRegistrationLookup()) // registrations select (free handler)
         .mockReturnValueOnce(noQualifyingMembership()) // user_memberships (validateMembershipRequirementAsync)
         .mockReturnValueOnce(membershipNamesLookup()) // memberships names for error message
       ;(createAdminClient as jest.Mock).mockReturnValue({
@@ -202,7 +203,8 @@ describe('membership requirement gate - route enforcement', () => {
       const rpc = jest.fn().mockResolvedValue({ data: null, error: { code: 'OTHER', message: 'boom' } })
 
       const supabaseFrom = jest.fn()
-        .mockReturnValueOnce(buildRegistrationLookup()) // registrations select
+        .mockReturnValueOnce(buildRegistrationLookup()) // registrations select (server-side price lookup)
+        .mockReturnValueOnce(buildRegistrationLookup()) // registrations select (free handler)
         .mockReturnValueOnce(qualifyingMembership()) // user_memberships (validateMembershipRequirementAsync)
         .mockReturnValueOnce({ // activeMembership bookkeeping lookup
           select: jest.fn().mockReturnValue({
