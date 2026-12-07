@@ -153,7 +153,7 @@ export async function POST(request: NextRequest) {
       logger.logSystem('email-change-db-update-failed', 'Failed to update email in users table', { userId: user.id, error: dbUpdateError.message }, 'error')
 
       await logEvent(
-        supabase,
+        adminSupabase,
         user.id,
         oldEmail,
         newEmail,
@@ -170,7 +170,7 @@ export async function POST(request: NextRequest) {
 
     // Log email update success
     await logEvent(
-      supabase,
+      adminSupabase,
       user.id,
       oldEmail,
       newEmail,
@@ -184,7 +184,7 @@ export async function POST(request: NextRequest) {
       const xeroResult = await syncToXero(user.id, oldEmail, newEmail)
 
       await logEvent(
-        supabase,
+        adminSupabase,
         user.id,
         oldEmail,
         newEmail,

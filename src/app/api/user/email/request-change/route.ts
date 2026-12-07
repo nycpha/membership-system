@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { SupabaseClient } from '@supabase/supabase-js'
 import { logger } from '@/lib/logging/logger'
@@ -63,6 +63,9 @@ async function logEvent(
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient()
+    // email_change_logs is written and rate-limit-counted by server code only, so a
+    // member cannot insert rows (fake audit entries) through the public API.
+    const adminSupabase = createAdminClient()
 
     // Get authenticated user
     const { data: { user: authUser }, error: authError } = await supabase.auth.getUser()
@@ -109,12 +112,12 @@ export async function POST(request: NextRequest) {
     }
 
     // Check rate limiting
-    const withinRateLimit = await checkRateLimit(supabase, user.id)
+    const withinRateLimit = await checkRateLimit(adminSupabase, user.id)
 
     if (!withinRateLimit) {
       // Log rate limit hit
       await logEvent(
-        supabase,
+        adminSupabase,
         user.id,
         user.email,
         newEmail,
@@ -140,7 +143,7 @@ export async function POST(request: NextRequest) {
     // Supabase will handle this gracefully
     if (existingUser) {
       await logEvent(
-        supabase,
+        adminSupabase,
         user.id,
         user.email,
         newEmail,
@@ -162,7 +165,7 @@ export async function POST(request: NextRequest) {
       logger.logSystem('email-change-request-error', 'Error requesting email change', { userId: user.id, error: updateError.message }, 'error')
 
       await logEvent(
-        supabase,
+        adminSupabase,
         user.id,
         user.email,
         newEmail,
@@ -179,7 +182,7 @@ export async function POST(request: NextRequest) {
 
     // Log event
     await logEvent(
-      supabase,
+      adminSupabase,
       user.id,
       user.email,
       newEmail,
@@ -189,7 +192,7 @@ export async function POST(request: NextRequest) {
     )
 
     await logEvent(
-      supabase,
+      adminSupabase,
       user.id,
       user.email,
       newEmail,
