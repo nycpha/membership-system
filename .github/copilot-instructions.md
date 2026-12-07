@@ -31,7 +31,7 @@
 - **Scripts:**
   - Run dev/test/admin scripts from `scripts/` (see `scripts/README.md` for usage)
     - Example: `cd scripts/tests; node test-payment-processor.js`
-    - Example: `cd scripts/debug; node debug-registrations.js`
+    - Example: `node scripts/debug/debug-user-invoices.js <user_id>`
     - Example: `cd scripts/admin; node apply-rls-fix.js`
 - **Database:**
   - SQL schema and migrations in `supabase/`

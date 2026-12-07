@@ -14,7 +14,7 @@ const { createClient } = require('@supabase/supabase-js')
 const config = {
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://qojixnzpfkpteakltdoa.supabase.co',
   serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
-  anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFvaml4bnpwZmtwdGVha2x0ZG9hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDk4MzQ2NjEsImV4cCI6MjA2NTQxMDY2MX0.JjLphN6Z-ti65Lsgqsb5y_JtYWnLDH431ZTj7qVTuvM'
+  anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 }
 
 console.log('🔍 Service Role Key Test\n')
