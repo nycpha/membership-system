@@ -31,7 +31,6 @@ export async function GET() {
       hasClientId: !!process.env.XERO_CLIENT_ID,
       clientIdPrefix: process.env.XERO_CLIENT_ID?.substring(0, 4) + '...',
       hasClientSecret: !!process.env.XERO_CLIENT_SECRET,
-      clientSecretPrefix: process.env.XERO_CLIENT_SECRET?.substring(0, 3) + '...',
       redirectUri: process.env.XERO_REDIRECT_URI,
       scopes,
       scopesFromEnv: !!process.env.XERO_SCOPES?.trim(),

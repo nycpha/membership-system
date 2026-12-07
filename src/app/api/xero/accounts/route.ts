@@ -49,7 +49,13 @@ export async function GET(request: NextRequest) {
 
     // Apply search filter
     if (search) {
-      query = query.or(`code.ilike.%${search}%,name.ilike.%${search}%`)
+      // .or() takes a raw PostgREST filter string: commas, parentheses, dots and
+      // wildcards in the input would change the filter. Keep only characters that
+      // appear in account codes and names.
+      const safeSearch = search.replace(/[^\p{L}\p{N} \-&'/]/gu, '').trim()
+      if (safeSearch) {
+        query = query.or(`code.ilike.%${safeSearch}%,name.ilike.%${safeSearch}%`)
+      }
     }
 
     // Apply type filter

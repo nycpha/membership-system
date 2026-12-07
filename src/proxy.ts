@@ -7,16 +7,10 @@ import {
 } from '@/lib/supabase/refresh-token-race'
 
 export async function proxy(request: NextRequest) {
-  // Handle CORS preflight requests early
+  // Preflight requests get no CORS grant: the app's API is same-origin only, and the
+  // one external consumer (the member export) is called server-to-server.
   if (request.method === 'OPTIONS') {
-    return new NextResponse(null, {
-      status: 200,
-      headers: {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-      },
-    })
+    return new NextResponse(null, { status: 204 })
   }
 
   let response = NextResponse.next({
