@@ -21,6 +21,9 @@ import * as Sentry from '@sentry/nextjs'
 import { scheduleSentryFlush } from '@/lib/sentry-flush'
 import { POLICIES_REQUIRED_API_ERROR } from '@/lib/policies'
 
+// Admin and captain waitlist notifications are not re-sent for a rejoin within this window.
+const REJOIN_NOTIFY_COOLDOWN_MS = 15 * 60 * 1000
+
 /** Row shape of `waitlists`, as inserted/updated below (not in generated Supabase types). */
 interface WaitlistRow {
   id: string
@@ -32,6 +35,7 @@ interface WaitlistRow {
   use_payment_plan: boolean
   removed_at: string | null
   joined_at: string
+  join_notified_at?: string | null
 }
 
 // Helper function to get next waitlist position
@@ -153,7 +157,9 @@ export async function POST(request: NextRequest) {
       .eq('id', categoryId)
       .single()
 
-    if (categoryError || !category) {
+    // The category must belong to the registration named in the request; otherwise a
+    // member could join one registration's waitlist through another's category.
+    if (categoryError || !category || category.registration_id !== registrationId) {
       return NextResponse.json({ error: 'Category not found' }, { status: 404 })
     }
 
@@ -260,7 +266,7 @@ export async function POST(request: NextRequest) {
     // Note: Check regardless of removed_at status due to unique constraint
     const { data: existingWaitlist } = await supabase
       .from('waitlists')
-      .select('id, position, removed_at')
+      .select('id, position, removed_at, joined_at, join_notified_at')
       .eq('user_id', user.id)
       .eq('registration_id', registrationId)
       .eq('registration_category_id', categoryId)
@@ -272,6 +278,15 @@ export async function POST(request: NextRequest) {
         error: `You are already on the waitlist for this category`
       }, { status: 400 })
     }
+
+    // Leaving and rejoining would otherwise re-send the admin and captain notifications
+    // every time. Skip them when they were last sent for this entry less than
+    // REJOIN_NOTIFY_COOLDOWN_MS ago. Measured from the last notification, not from
+    // joined_at, so repeated rejoins do not keep restarting the window; an admin or
+    // captain removal clears join_notified_at, so a rejoin after that always notifies.
+    const lastNotifiedAt = existingWaitlist?.join_notified_at ? new Date(existingWaitlist.join_notified_at).getTime() : null
+    const isRecentRejoin = lastNotifiedAt !== null && Date.now() - lastNotifiedAt < REJOIN_NOTIFY_COOLDOWN_MS
+    const joinNotifiedAt = isRecentRejoin ? existingWaitlist?.join_notified_at ?? null : new Date().toISOString()
 
     let waitlistEntry: WaitlistRow | undefined
     let nextPosition: number
@@ -287,7 +302,8 @@ export async function POST(request: NextRequest) {
           position: nextPosition,
           discount_code_id: validatedDiscountCodeId,
           use_payment_plan: usePaymentPlan,
-          joined_at: new Date().toISOString()
+          joined_at: new Date().toISOString(),
+          join_notified_at: joinNotifiedAt
         })
         .eq('id', existingWaitlist.id)
         .select()
@@ -310,7 +326,8 @@ export async function POST(request: NextRequest) {
         registration_category_id: categoryId,
         position: nextPosition,
         discount_code_id: validatedDiscountCodeId,
-        use_payment_plan: usePaymentPlan
+        use_payment_plan: usePaymentPlan,
+        join_notified_at: joinNotifiedAt
       }
 
       logger.logPaymentProcessing('waitlist-insert-attempt', 'Attempting to insert waitlist entry', { waitlistData }, 'debug')
@@ -420,7 +437,9 @@ export async function POST(request: NextRequest) {
     // player is selected, so the amount is 0 and there is no invoice yet.
     const joinedAt = waitlistEntry?.joined_at ?? new Date().toISOString()
     const userId = user.id
-    runAfterResponse(
+    if (isRecentRejoin) {
+      logger.logPaymentProcessing('waitlist-join-notifications-skipped', 'Recent rejoin: admin and captain notifications skipped', { registrationId, categoryId, userId }, 'info')
+    } else runAfterResponse(
       'waitlist-join-notifications',
       async () => {
         await Promise.all([

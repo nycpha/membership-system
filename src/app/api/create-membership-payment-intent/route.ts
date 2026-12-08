@@ -17,6 +17,7 @@ import { Database } from '@/types/database'
 import Stripe from 'stripe'
 import { linkPaymentToStagingInvoice } from '@/lib/xero/link-payment'
 import { POLICIES_REQUIRED_API_ERROR } from '@/lib/policies'
+import { validateMembershipAmount } from '@/lib/payments/membership-amount'
 
 type MembershipRow = Database['public']['Tables']['memberships']['Row']
 type UserProfileRow = Database['public']['Tables']['users']['Row']
@@ -465,6 +466,34 @@ export async function POST(request: NextRequest) {
     }
 
     await logPolicyAcceptance(adminSupabase, user.id, 'membership_purchase')
+
+    // The amount must reconcile with the server-side price before either the free
+    // or the paid path runs, so a tampered request cannot buy a membership for less.
+    const { data: priceRow, error: priceError } = await supabase
+      .from('memberships')
+      .select('price_monthly, price_annual, allow_monthly')
+      .eq('id', membershipId)
+      .single()
+
+    if (priceError || !priceRow) {
+      capturePaymentError(priceError || new Error('Membership not found'), paymentContext, 'error')
+      return NextResponse.json({ error: 'Membership not found' }, { status: 404 })
+    }
+
+    const amountCheck = validateMembershipAmount({
+      priceMonthly: priceRow.price_monthly,
+      priceAnnual: priceRow.price_annual,
+      allowMonthly: priceRow.allow_monthly,
+      durationMonths,
+      amountToCharge,
+      paymentOption,
+      assistanceAmount,
+      donationAmount,
+    })
+    if (!amountCheck.ok) {
+      capturePaymentError(new Error(`Membership amount rejected: ${amountCheck.error}`), paymentContext, 'warning')
+      return NextResponse.json({ error: amountCheck.error }, { status: 400 })
+    }
 
     // Handle free membership (amount = 0) - no Stripe payment needed
     if (amountToCharge === 0) {

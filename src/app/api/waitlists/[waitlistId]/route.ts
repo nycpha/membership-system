@@ -66,7 +66,9 @@ export async function DELETE(
 
     const { error: updateError } = await adminSupabase
       .from('waitlists')
-      .update({ removed_at: new Date().toISOString() })
+      // An admin or captain removal clears join_notified_at, so if the member rejoins,
+      // admins and captains hear about it even within the rejoin cooldown.
+      .update(isSelf ? { removed_at: new Date().toISOString() } : { removed_at: new Date().toISOString(), join_notified_at: null })
       .eq('id', waitlistId)
 
     if (updateError) {
