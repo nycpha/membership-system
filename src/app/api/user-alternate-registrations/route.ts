@@ -67,7 +67,8 @@ export async function POST(request: NextRequest) {
     // Validate discount code if provided
     let validatedDiscountCodeId = null
     if (discount_code_id) {
-      const { data: discountCode, error: discountError } = await supabase
+      // Discount codes are not readable by members directly; read with the service role.
+      const { data: discountCode, error: discountError } = await createAdminClient()
         .from('discount_codes')
         .select('id, code, is_active')
         .eq('id', discount_code_id)

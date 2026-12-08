@@ -30,6 +30,9 @@ const mockSupabase: MockSupabaseClient = {
 }
 
 jest.requireMock('@/lib/supabase/server').createClient = jest.fn(() => Promise.resolve(mockSupabase))
+// The checkout path reads discount tables with the service role; serve it the same table stubs.
+const mockCreateAdminClient = jest.fn(() => mockSupabase)
+jest.requireMock('@/lib/supabase/server').createAdminClient = mockCreateAdminClient
 
 describe('/api/validate-discount-code POST', () => {
   beforeEach(() => {
@@ -120,6 +123,8 @@ describe('/api/validate-discount-code POST', () => {
     expect(response.status).toBe(200)
     expect(data.isValid).toBe(true)
     expect(data.discountAmount).toBe(2000)
+    // Members cannot read discount codes directly; checkout reads them with the service role.
+    expect(mockCreateAdminClient).toHaveBeenCalled()
     expect(checkSeasonalDiscountLimit).toHaveBeenCalledWith(
       expect.anything(),
       'user-1',
@@ -261,6 +266,8 @@ describe('/api/validate-discount-code POST', () => {
     expect(response.status).toBe(200)
     expect(data.isValid).toBe(false)
     expect(data.alreadyApplied).toBe(true)
+    // Refund mode is an admin tool and keeps the caller's own client (RLS requires an admin).
+    expect(mockCreateAdminClient).not.toHaveBeenCalled()
     expect(data.error).toContain('SUMMER20 was already applied')
     expect(data.discountAmount).toBeUndefined()
   })

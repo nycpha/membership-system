@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { logger } from '@/lib/logging/logger'
 
 export async function GET(request: NextRequest) {
@@ -35,6 +35,10 @@ export async function GET(request: NextRequest) {
     }
 
     const registrationIds = captainships.map(c => c.registration_id)
+    // Captains see every player's registration for the teams they captain. Members
+    // cannot read other members' registrations under RLS, so read them with the
+    // service role, scoped to the registrations this user captains (above).
+    const adminSupabase = createAdminClient()
 
     // Fetch all registrations (we'll filter by date later)
     const { data: registrations, error: registrationsError } = await supabase
@@ -93,7 +97,7 @@ export async function GET(request: NextRequest) {
         // Get all user registrations with their categories and financial data (excluding refunded).
         // Join registration_categories so we can group by name, not UUID — ensures counts are
         // correct even if category records were ever recreated with new UUIDs.
-        const { data: userRegistrations } = await supabase
+        const { data: userRegistrations } = await adminSupabase
           .from('user_registrations')
           .select(`
             registration_category_id,

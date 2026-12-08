@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { checkSeasonalDiscountLimit, resolveEffectiveDiscountLimits, resolveDiscountPercentage, DiscountCodeWithCategory, DiscountCategoryInfo } from '@/lib/services/discount-limit-service'
 import { logger } from '@/lib/logging/logger'
 import { findOriginalInvoice, checkDiscountCodeReuse, reusedCodeError, reuseLookupFailedError, MISSING_ORIGINAL_INVOICE_ERROR } from '@/lib/refunds/discount-refund-guards'
@@ -53,6 +53,12 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json()
     const { code, registrationId, paymentId, amount, availableAmount, isRefund = false } = body
+
+    // Members check codes at checkout, and the discount tables are not readable by
+    // members directly (so the list of active codes cannot be pulled with the public
+    // key), so the checkout path reads them with the service role. Refund mode is an
+    // admin tool and keeps the caller's own client, so RLS still requires an admin.
+    const db = isRefund ? supabase : createAdminClient()
     
     if (!code || !registrationId || !amount) {
       return NextResponse.json({ 
@@ -61,7 +67,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Get the registration to determine the season
-    const { data: registration, error: regError } = await supabase
+    const { data: registration, error: regError } = await db
       .from('registrations')
       .select('season_id')
       .eq('id', registrationId)
@@ -72,7 +78,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Find the discount code with its category
-    const { data: discountCodeData, error: codeError } = await supabase
+    const { data: discountCodeData, error: codeError } = await db
       .from('discount_codes')
       .select(`
         id,
@@ -171,7 +177,7 @@ export async function POST(request: NextRequest) {
         error: MISSING_ORIGINAL_INVOICE_ERROR
       })
 
-      const invoiceCheck = await findOriginalInvoice(supabase, paymentId)
+      const invoiceCheck = await findOriginalInvoice(db, paymentId)
       if (invoiceCheck.status === 'multiple') {
         logger.logPaymentProcessing('discount-refund-multiple-invoices', 'Multiple synced/pending ACCREC invoices found for payment', { paymentId }, 'error')
         return NextResponse.json({ isValid: false, error: 'Multiple original invoices found for payment' })
@@ -184,7 +190,7 @@ export async function POST(request: NextRequest) {
 
       // #454: reject a code already used on this payment, at checkout or in an earlier refund.
       // A lookup error fails closed.
-      const reuse = await checkDiscountCodeReuse(supabase, paymentId, xeroInvoiceId, discountCode.id)
+      const reuse = await checkDiscountCodeReuse(db, paymentId, xeroInvoiceId, discountCode.id)
       if (reuse.status === 'error') {
         logger.logPaymentProcessing('discount-refund-reuse-check-error', 'Could not check discount code reuse for refund', { paymentId, code: discountCode.code }, 'error')
         return NextResponse.json({ isValid: false, reuseCheckFailed: true, error: reuseLookupFailedError(discountCode.code) })
@@ -201,7 +207,7 @@ export async function POST(request: NextRequest) {
 
       // A different code: total any discounts already on the invoice so the new percentage is
       // computed on the top-line price.
-      const prior = await sumPriorDiscounts(supabase, xeroInvoiceId)
+      const prior = await sumPriorDiscounts(db, xeroInvoiceId)
       if (prior === null) {
         logger.logPaymentProcessing('discount-refund-prior-discounts-unreadable', 'Could not read original invoice discount lines for refund', { xeroInvoiceId }, 'error')
         return missingInvoice()
@@ -222,7 +228,7 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ isValid: false, error: 'Original discount line item not found for refund' })
           }
 
-          const { data: payment, error: paymentError } = await supabase
+          const { data: payment, error: paymentError } = await db
             .from('payments')
             .select('user_id')
             .eq('id', paymentId)
@@ -234,7 +240,7 @@ export async function POST(request: NextRequest) {
           }
 
           const effectiveLimit = await resolveEffectiveDiscountLimits(
-            supabase,
+            db,
             payment.user_id,
             category.id,
             registration.season_id,
@@ -257,7 +263,7 @@ export async function POST(request: NextRequest) {
           const requestedDiscountAmount = capRefundDiscount(Math.round(((amount + priorDiscountTotal) * pct) / 100), amount, availableAmount)
 
           const limitResult = await checkSeasonalDiscountLimit(
-            supabase,
+            db,
             payment.user_id,
             discountCode.id,
             registration.season_id,
@@ -295,7 +301,7 @@ export async function POST(request: NextRequest) {
             logger.logPaymentProcessing('discount-refund-missing-payment-id', 'Missing paymentId for retroactive refund discount', { code: discountCode.code }, 'error')
             return NextResponse.json({ isValid: false, error: 'Payment is required to apply a discount code as a refund' })
           }
-          const { data: payment, error: paymentError } = await supabase
+          const { data: payment, error: paymentError } = await db
             .from('payments')
             .select('user_id')
             .eq('id', paymentId)
@@ -312,7 +318,7 @@ export async function POST(request: NextRequest) {
           // (discount_usage_computed); the request is only this code's new amount, so nothing is
           // counted twice.
           const limitResult = await checkSeasonalDiscountLimit(
-            supabase,
+            db,
             payment.user_id,
             discountCode.id,
             registration.season_id,
@@ -347,7 +353,7 @@ export async function POST(request: NextRequest) {
     } else {
       // Non-refund validation: resolve effective limit first to determine real percentage
       const effectiveLimit = await resolveEffectiveDiscountLimits(
-        supabase,
+        db,
         user.id,
         category.id,
         registration.season_id,
@@ -375,7 +381,7 @@ export async function POST(request: NextRequest) {
       const requestedDiscountAmount = Math.round((amount * pct) / 100)
 
       const limitResult = await checkSeasonalDiscountLimit(
-        supabase,
+        db,
         user.id,
         discountCode.id,
         registration.season_id,
