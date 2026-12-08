@@ -136,8 +136,11 @@ export async function POST(
     // Note: We only check for duplicate registrations here, NOT payment method
     // Payment method validation happens in WaitlistPaymentService AFTER discount calculation
     // This ensures 100% discounts don't incorrectly require payment methods
+    // Use adminSupabase: this checks the WAITLISTED user's registrations, and a captain's
+    // client cannot see another member's user_registrations rows, so the duplicate guard
+    // would silently pass.
     const validationResult = await RegistrationValidationService.canUserRegister(
-      supabase,
+      adminSupabase,
       waitlistEntry.user_id,
       waitlistEntry.registration_id
     )
