@@ -42,14 +42,16 @@ export function validateMembershipAmount(input: MembershipAmountInput): Membersh
 
   const membershipAmount = Math.round(durationMonths === 12 ? priceAnnual : priceMonthly * durationMonths)
   const option = paymentOption ?? 'standard'
-  let expectedAmount: number
+  // Reconcile on unrounded sums: the client sends values like 2500.5 + 7499.5 for a
+  // half-cent input, and rounding each side separately would be off by a cent.
+  let reconciles: boolean
 
   switch (option) {
     case 'standard':
       if (isPresent(assistanceAmount) || isPresent(donationAmount)) {
         return { ok: false, error: 'Assistance or donation amounts require the matching payment option' }
       }
-      expectedAmount = membershipAmount
+      reconciles = Math.round(amountToCharge) === membershipAmount
       break
     case 'assistance':
       if (!isCents(assistanceAmount) || assistanceAmount < 0 || Math.round(assistanceAmount) > membershipAmount) {
@@ -58,7 +60,7 @@ export function validateMembershipAmount(input: MembershipAmountInput): Membersh
       if (isPresent(donationAmount)) {
         return { ok: false, error: 'A donation cannot be combined with assistance' }
       }
-      expectedAmount = membershipAmount - Math.round(assistanceAmount)
+      reconciles = Math.round(amountToCharge + assistanceAmount) === membershipAmount
       break
     case 'donation': {
       // An empty donation field reaches the server as null (NaN in JSON); treat it as no donation.
@@ -69,16 +71,16 @@ export function validateMembershipAmount(input: MembershipAmountInput): Membersh
       if (isPresent(assistanceAmount)) {
         return { ok: false, error: 'Assistance cannot be combined with a donation' }
       }
-      expectedAmount = membershipAmount + Math.round(donation)
+      reconciles = Math.round(amountToCharge - donation) === membershipAmount
       break
     }
     default:
       return { ok: false, error: 'Invalid payment option' }
   }
 
-  if (Math.round(amountToCharge) !== expectedAmount) {
+  if (!reconciles) {
     return { ok: false, error: 'Amount does not match the membership price' }
   }
 
-  return { ok: true, membershipAmount, expectedAmount }
+  return { ok: true, membershipAmount, expectedAmount: Math.round(amountToCharge) }
 }

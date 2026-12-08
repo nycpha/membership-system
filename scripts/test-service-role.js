@@ -25,7 +25,18 @@ if (!config.serviceRoleKey) {
   console.log('\nTo test with your own keys:')
   console.log('1. Set NEXT_PUBLIC_SUPABASE_URL')
   console.log('2. Set SUPABASE_SERVICE_ROLE_KEY')
-  console.log('3. Run: node scripts/test-service-role.js')
+  console.log('3. Set NEXT_PUBLIC_SUPABASE_ANON_KEY')
+  console.log('4. Run: node scripts/test-service-role.js')
+  process.exit(1)
+}
+
+if (!config.anonKey) {
+  console.error('❌ NEXT_PUBLIC_SUPABASE_ANON_KEY not found in environment variables')
+  console.log('\nThe script compares service-role access with anon access, so it needs both keys:')
+  console.log('1. Set NEXT_PUBLIC_SUPABASE_URL')
+  console.log('2. Set SUPABASE_SERVICE_ROLE_KEY')
+  console.log('3. Set NEXT_PUBLIC_SUPABASE_ANON_KEY')
+  console.log('4. Run: node scripts/test-service-role.js')
   process.exit(1)
 }
 

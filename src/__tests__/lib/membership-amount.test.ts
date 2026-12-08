@@ -36,6 +36,11 @@ describe('validateMembershipAmount', () => {
     expect(check({ paymentOption: 'assistance', assistanceAmount: 10000, amountToCharge: 0 }).ok).toBe(true)
   })
 
+  it('accepts a half-cent assistance input, as the client sends it (price 10000, input "25.005")', () => {
+    expect(check({ paymentOption: 'assistance', assistanceAmount: 7499.5, amountToCharge: 2500.5 }).ok).toBe(true)
+    expect(check({ paymentOption: 'assistance', assistanceAmount: 9999.5, amountToCharge: 0.5 }).ok).toBe(true)
+  })
+
   it('rejects assistance that does not reconcile, is negative, or exceeds the price', () => {
     expect(check({ paymentOption: 'assistance', assistanceAmount: 4000, amountToCharge: 0 }).ok).toBe(false)
     expect(check({ paymentOption: 'assistance', assistanceAmount: -500, amountToCharge: 10500 }).ok).toBe(false)
