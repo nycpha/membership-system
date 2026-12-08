@@ -294,4 +294,7 @@ psql -q -d "$DB" -v ON_ERROR_STOP=1 -f "$REPO_ROOT/scripts/tests/payment-plan-pa
 echo "==> Member write access DB checks"
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f "$REPO_ROOT/scripts/tests/member-write-access-db-test.sql"
 
+echo "==> Member read access DB checks"
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f "$REPO_ROOT/scripts/tests/member-read-access-db-test.sql"
+
 echo "==> schema.sql applies cleanly"

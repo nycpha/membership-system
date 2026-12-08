@@ -65,6 +65,7 @@ Name it the way the CLI expects: `YYYYMMDDHHMMSS_descriptive_name.sql`, timestam
 
 - New columns are nullable or have a default. Never `SET NOT NULL` without backfilling in the same file, and guard the backfill so it is a no-op on a database that has already run it.
 - Do not drop or rename anything until the code referencing it is gone from `development`.
+- The same holds for production, which deploys from `main`, and the required migration check makes a promotion PR's migrations land on production *before* its code does. So a migration that drops or revokes something the current `main` still uses must ship in a later promotion than the code that stops using it: merge the code, promote it, and only then merge the destructive migration into `development` and promote that. Say so at the top of the file and in its PR.
 - Code that reads a new column deploys *after* the migration that adds it, never in the same breath.
 - Anything destructive is conditional, and called out at the top of the file so a reviewer sees it without reading the SQL.
 
@@ -158,6 +159,16 @@ The signed-in browser client (`authenticated`) reads its own rows under RLS but 
 - **`payments`, `user_memberships`, `user_registrations`, `waitlists`, `user_alternate_registrations`:** there is no own-row `INSERT` or `UPDATE` policy, and `authenticated` has no table-level `INSERT`/`UPDATE` either. `DELETE` is also revoked from `authenticated` on `payments`, `user_memberships`, `user_registrations` and `waitlists` (`SELECT` stays; `DELETE` stays only on `user_alternate_registrations` for the own-row delete). Server routes write them with `createAdminClient()`, always filtering by the signed-in user's id. Admin `FOR ALL` policies remain, but without the table grant an admin signed-in client cannot write — admin tools that insert, update or delete these tables must use `createAdminClient()` after the admin check.
 - **Paid state is set server-side only:** by the Stripe webhook, by `/api/confirm-*-payment` after it retrieves a succeeded PaymentIntent that belongs to the caller, or by the zero-cost flows. `/api/update-registration-status` accepts only `processing` (with a PaymentIntent whose metadata matches the caller, registration and category) and `failed`; `/api/update-payment-status` accepts only `failed` and `cancelled` on a `pending` payment.
 - **When you add a column or a write path:** a new user-editable profile column needs its own column `GRANT UPDATE (...) ON public.users TO authenticated` in the migration; anything else is written server-side. Do not add an own-row `INSERT`/`UPDATE` policy on these tables, and do not re-grant `INSERT`/`UPDATE`/`DELETE` on them to `authenticated` (except `DELETE` on `user_alternate_registrations`). `npm run schema:verify` runs `scripts/tests/member-write-access-db-test.sql`, which fails if a member write policy or the `authenticated` INSERT/UPDATE/DELETE grants come back, and asserts that a member `UPDATE` to paid/completed raises `42501`.
+
+### Members read their own rows only
+
+A signed-in member's client sees their own rows and nothing about other members, and no discount codes beyond the ones attached to their own entries. `20261208021200_drop_member_read_of_discounts_and_registrations.sql` removed the policies that broke this:
+
+- **`user_registrations`:** members see only their own rows ("Users can view their own registrations"). There is no policy letting members count or read other members' paid registrations. Spot counts (`src/lib/registration-counts.ts`) and the captain dashboard read with `createAdminClient()`.
+- **`discount_codes`, `discount_categories`:** members cannot list them. They can read a code only through their own `user_alternate_registrations` or `waitlists` rows (the policies that embed `discount_code:discount_codes(...)` on those pages rely on). Checkout validation, discount limits and anything that resolves a code's category, including the `discount_usage_computed` view read by `/api/user-discount-usage`, use `createAdminClient()`. A view that joins these tables, read with the member client, silently returns NULL for the discount columns rather than failing, so read such views server-side.
+- **`email_change_logs`:** written only by the email-change routes with `createAdminClient()`, which also count rows for the rate limit. `anon` and `authenticated` hold `SELECT` only, and there is no `INSERT` policy. Members read their own rows, admins all rows.
+
+Do not add a policy that widens member reads of these tables, and do not move these reads back to the member client. `npm run schema:verify` runs `scripts/tests/member-read-access-db-test.sql`, which fails if any of the removed policies returns or a member can see another member's registration or an unrelated discount code.
 
 ## Supabase relation queries
 
