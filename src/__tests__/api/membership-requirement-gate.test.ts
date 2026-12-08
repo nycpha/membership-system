@@ -183,7 +183,8 @@ describe('membership requirement gate - route enforcement', () => {
 
     it('rejects a free registration when the user has no qualifying membership', async () => {
       const supabaseFrom = jest.fn()
-        .mockReturnValueOnce(buildRegistrationLookup()) // registrations select
+        .mockReturnValueOnce(buildRegistrationLookup()) // registrations select (server-side price lookup)
+        .mockReturnValueOnce(buildRegistrationLookup()) // registrations select (free handler)
         .mockReturnValueOnce(noQualifyingMembership()) // user_memberships (validateMembershipRequirementAsync)
         .mockReturnValueOnce(membershipNamesLookup()) // memberships names for error message
       ;(createAdminClient as jest.Mock).mockReturnValue({
@@ -202,7 +203,8 @@ describe('membership requirement gate - route enforcement', () => {
       const rpc = jest.fn().mockResolvedValue({ data: null, error: { code: 'OTHER', message: 'boom' } })
 
       const supabaseFrom = jest.fn()
-        .mockReturnValueOnce(buildRegistrationLookup()) // registrations select
+        .mockReturnValueOnce(buildRegistrationLookup()) // registrations select (server-side price lookup)
+        .mockReturnValueOnce(buildRegistrationLookup()) // registrations select (free handler)
         .mockReturnValueOnce(qualifyingMembership()) // user_memberships (validateMembershipRequirementAsync)
         .mockReturnValueOnce({ // activeMembership bookkeeping lookup
           select: jest.fn().mockReturnValue({
@@ -414,14 +416,14 @@ describe('membership requirement gate - route enforcement', () => {
     it('rejects selecting a waitlisted user who has no qualifying membership', async () => {
       const supabaseFrom = jest.fn()
         .mockReturnValueOnce(buildUsersIsAdminLookup()) // admin check
-        .mockReturnValueOnce(buildCanUserRegisterLookup()) // duplicate-registration check
 
-      // The waitlist entry fetch and the membership check for the WAITLISTED
-      // user both run against adminSupabase, not the caller's own RLS-scoped
+      // The waitlist entry fetch, the duplicate-registration check and the
+      // membership check for the WAITLISTED user all run against adminSupabase, not the caller's own RLS-scoped
       // client - a captain has no RLS grant to read another user's waitlist
       // row, only admins and the row owner do. See comment in the route.
       const adminFrom = jest.fn()
         .mockReturnValueOnce(buildWaitlistEntryLookup()) // waitlist entry
+        .mockReturnValueOnce(buildCanUserRegisterLookup()) // duplicate-registration check, also for the waitlisted user
         .mockReturnValueOnce(noQualifyingMembership()) // user_memberships
         .mockReturnValueOnce(membershipNamesLookup()) // memberships names
 
@@ -436,10 +438,10 @@ describe('membership requirement gate - route enforcement', () => {
     it('does not block selecting a waitlisted user who has a season-covering membership', async () => {
       const supabaseFrom = jest.fn()
         .mockReturnValueOnce(buildUsersIsAdminLookup())
-        .mockReturnValueOnce(buildCanUserRegisterLookup())
 
       const adminFrom = jest.fn()
         .mockReturnValueOnce(buildWaitlistEntryLookup()) // waitlist entry
+        .mockReturnValueOnce(buildCanUserRegisterLookup()) // duplicate-registration check, also for the waitlisted user
         .mockReturnValueOnce(qualifyingMembership()) // user_memberships
 
       // Distinguishable stopping point unrelated to the membership gate: make the
@@ -465,7 +467,6 @@ describe('membership requirement gate - route enforcement', () => {
     it('records the plan total, not installment 1, as amount_paid for a payment-plan selection (#442)', async () => {
       const supabaseFrom = jest.fn()
         .mockReturnValueOnce(buildUsersIsAdminLookup())
-        .mockReturnValueOnce(buildCanUserRegisterLookup())
 
       const registrationInsert = jest.fn().mockReturnValue({
         select: jest.fn().mockReturnValue({
@@ -474,6 +475,7 @@ describe('membership requirement gate - route enforcement', () => {
       })
       const adminFrom = jest.fn()
         .mockReturnValueOnce(buildWaitlistEntryLookup()) // waitlist entry
+        .mockReturnValueOnce(buildCanUserRegisterLookup()) // duplicate-registration check, also for the waitlisted user
         .mockReturnValueOnce(qualifyingMembership()) // user_memberships
         .mockReturnValueOnce({ insert: registrationInsert }) // user_registrations
         .mockReturnValueOnce({ update: jest.fn().mockReturnValue({ eq: jest.fn().mockResolvedValue({ error: null }) }) }) // waitlists

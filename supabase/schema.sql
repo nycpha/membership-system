@@ -30,6 +30,9 @@
 --   20261130190000_reserve_spot_refuses_processing_payment.sql
 --   20261130200000_commit_spot_refuses_paid_or_processing.sql
 --   20261202200156_wrap_rls_auth_calls_in_select.sql
+--   20261208004500_waitlist_join_notified_at.sql
+--   20261208013800_security_review_policy_and_grant_tightening.sql
+--   20261208021200_drop_member_read_of_discounts_and_registrations.sql
 -- =============================================================================
 
 -- >>> 20260907000000_baseline_schema.sql >>>
@@ -3851,3 +3854,128 @@ END
 $$;
 
 -- <<< 20261202200156_wrap_rls_auth_calls_in_select.sql <<<
+
+-- >>> 20261208004500_waitlist_join_notified_at.sql >>>
+
+-- waitlists.join_notified_at: when admins and captains were last notified that this
+-- member joined this waitlist.
+--
+-- /api/join-waitlist skips re-sending those notifications when a member leaves and
+-- rejoins within 24 hours of the last one. The window is measured from this column
+-- (not joined_at, which every rejoin resets), and an admin or captain removal clears
+-- it, so a rejoin after that always notifies.
+--
+-- Additive, nullable, no default, nothing destructive: safe to apply early. Existing
+-- rows stay NULL, which means "notify on the next join". The column inherits the
+-- table's existing grants (waitlists is written with the service role).
+
+ALTER TABLE public.waitlists ADD COLUMN IF NOT EXISTS join_notified_at timestamptz;
+
+COMMENT ON COLUMN public.waitlists.join_notified_at IS
+  'When admins and captains were last notified of this member joining; NULL means notify on the next join. Cleared by an admin or captain removal.';
+
+-- <<< 20261208004500_waitlist_join_notified_at.sql <<<
+
+-- >>> 20261208013800_security_review_policy_and_grant_tightening.sql >>>
+
+-- Security review 2026-12-07, part 1: grants, extensions and two read policies.
+--
+-- DESTRUCTIVE (conditional, re-runnable):
+--   * DROP EXTENSION IF EXISTS pg_graphql. Installed on development only; production
+--     never had it, so this is a no-op there. Nothing in the app uses GraphQL.
+--   * REVOKE table privileges from anon/authenticated on three server-only tables that
+--     nothing in the app reads through a signed-in client, and EXECUTE on
+--     is_admin_user() from PUBLIC/anon.
+--   * DROP + CREATE of the "Admins can view all users" policy on users, scoped to
+--     authenticated instead of public (unchanged for signed-in users).
+--
+-- Safe to apply early: nothing here removes access the current code uses. The policy
+-- drops that the code changes in this release make possible (S1, S2, L7) are in a
+-- later migration, applied once that code is on development.
+
+-- Members will lose the "active discount codes" policy in part 2. Their dashboard shows
+-- the code on their own waitlist entries, so give them read access to exactly those codes.
+DROP POLICY IF EXISTS "Users can view discount codes on their own waitlist entries" ON public.discount_codes;
+CREATE POLICY "Users can view discount codes on their own waitlist entries"
+  ON public.discount_codes
+  FOR SELECT
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1
+      FROM public.waitlists w
+      WHERE w.discount_code_id = discount_codes.id
+        AND w.user_id = (SELECT auth.uid())
+    )
+  );
+
+-- S3: is_admin_user() is SECURITY DEFINER and was executable without signing in. It only
+-- returns a boolean for the caller, but anon has no reason to call it.
+--
+-- Earlier migrations left it alone because the "Admins can view all users" policy is
+-- TO public: policy expressions run as the querying role, so revoking anon's EXECUTE
+-- would make every anon read of public.users fail with "permission denied for function".
+-- An anonymous caller can never be an admin, so scope that policy to authenticated first
+-- (same name, same condition for signed-in users); anon then never evaluates it.
+DROP POLICY IF EXISTS "Admins can view all users" ON public.users;
+CREATE POLICY "Admins can view all users" ON public.users FOR ALL TO authenticated
+  USING ((SELECT public.is_admin_user()));
+
+-- authenticated must keep EXECUTE: the users admin policy above runs as the caller. On a
+-- database rebuilt from migrations it held EXECUTE only through PUBLIC, so grant it
+-- explicitly before that is revoked. It is SECURITY DEFINER with a fixed search_path and
+-- returns only whether the caller is an admin.
+-- lint-ok: required by the "Admins can view all users" RLS policy; returns the caller's own admin flag only
+GRANT EXECUTE ON FUNCTION public.is_admin_user() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_admin_user() TO service_role;
+REVOKE EXECUTE ON FUNCTION public.is_admin_user() FROM PUBLIC, anon;
+
+-- S4: server-only tables with RLS enabled and no policies. RLS already returns nothing to
+-- the API roles; revoking the grants means a future permissive policy cannot expose them.
+-- Nothing in the app reads them through a signed-in client.
+REVOKE ALL ON public.magic_link_tokens FROM anon, authenticated;
+REVOKE ALL ON public.login_attempts FROM anon, authenticated;
+REVOKE ALL ON public.access_code_usage FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.magic_link_tokens TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.login_attempts TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.access_code_usage TO service_role;
+
+-- S5 / daily health check: pg_graphql on development exposes the schema of 47 tables and
+-- views to anon and authenticated over /graphql/v1. Production does not have it.
+DROP EXTENSION IF EXISTS pg_graphql;
+
+-- <<< 20261208013800_security_review_policy_and_grant_tightening.sql <<<
+
+-- >>> 20261208021200_drop_member_read_of_discounts_and_registrations.sql >>>
+
+-- Follow-up to 20261208013800_security_review_policy_and_grant_tightening.sql (2026-12-07
+-- security review). That migration and its code moved every member-facing read of these
+-- rows to the service role; this one removes the access they no longer need.
+--
+-- DESTRUCTIVE (policies and grants only, no data): drops three SELECT policies and one
+-- INSERT policy, and revokes INSERT/UPDATE/DELETE on email_change_logs from anon and
+-- authenticated. Safe once development carries #555 and #556, which it does: nothing
+-- that reads through the member client still depends on them.
+--
+-- Re-runnable: DROP POLICY IF EXISTS and REVOKE are no-ops the second time.
+
+-- S1: any signed-in member could read every member's paid registrations (user_id,
+-- amount_paid, stripe_payment_intent_id, presale code). Members read their own rows
+-- through "Users can view their own registrations"; spot counts and the captain
+-- dashboard read with the service role.
+DROP POLICY IF EXISTS "Anyone can count paid registrations" ON public.user_registrations;
+
+-- S2: any signed-in member could list every active discount code (100% and scholarship
+-- codes included) and category. Checkout validation and the member discount-usage panel
+-- read them with the service role. Members keep read access to the codes on their own
+-- alternate registrations and waitlist entries (existing policies).
+DROP POLICY IF EXISTS "Users can read active discount codes for validation" ON public.discount_codes;
+DROP POLICY IF EXISTS "Users can read active discount categories for validation" ON public.discount_categories;
+
+-- L7: members could insert email-change audit rows with arbitrary IP and metadata, and
+-- the email-change rate limit counts those rows. The routes write with the service
+-- role; members keep SELECT on their own rows and admins on all rows.
+DROP POLICY IF EXISTS "Users can insert own email change logs" ON public.email_change_logs;
+REVOKE INSERT, UPDATE, DELETE ON public.email_change_logs FROM anon, authenticated;
+
+-- <<< 20261208021200_drop_member_read_of_discounts_and_registrations.sql <<<

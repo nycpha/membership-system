@@ -143,7 +143,10 @@ function toCsv(rows: ReadonlyArray<UserRow>): string {
   const columns = Object.keys(asRecord(rows[0]))
   const escape = (value: unknown): string => {
     if (value === null || value === undefined) return ''
-    const text = String(value)
+    let text = String(value)
+    // Members edit their own names: a cell starting with = + - @ (or a tab/CR)
+    // would run as a formula when the CSV is opened in a spreadsheet.
+    if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = `'${text}`
     return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
   }
   return [
