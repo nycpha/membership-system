@@ -30,8 +30,8 @@
 --   20261130190000_reserve_spot_refuses_processing_payment.sql
 --   20261130200000_commit_spot_refuses_paid_or_processing.sql
 --   20261202200156_wrap_rls_auth_calls_in_select.sql
---   20261207210000_security_review_policy_and_grant_tightening.sql
 --   20261208004500_waitlist_join_notified_at.sql
+--   20261208013800_security_review_policy_and_grant_tightening.sql
 -- =============================================================================
 
 -- >>> 20260907000000_baseline_schema.sql >>>
@@ -3854,7 +3854,28 @@ $$;
 
 -- <<< 20261202200156_wrap_rls_auth_calls_in_select.sql <<<
 
--- >>> 20261207210000_security_review_policy_and_grant_tightening.sql >>>
+-- >>> 20261208004500_waitlist_join_notified_at.sql >>>
+
+-- waitlists.join_notified_at: when admins and captains were last notified that this
+-- member joined this waitlist.
+--
+-- /api/join-waitlist skips re-sending those notifications when a member leaves and
+-- rejoins within 24 hours of the last one. The window is measured from this column
+-- (not joined_at, which every rejoin resets), and an admin or captain removal clears
+-- it, so a rejoin after that always notifies.
+--
+-- Additive, nullable, no default, nothing destructive: safe to apply early. Existing
+-- rows stay NULL, which means "notify on the next join". The column inherits the
+-- table's existing grants (waitlists is written with the service role).
+
+ALTER TABLE public.waitlists ADD COLUMN IF NOT EXISTS join_notified_at timestamptz;
+
+COMMENT ON COLUMN public.waitlists.join_notified_at IS
+  'When admins and captains were last notified of this member joining; NULL means notify on the next join. Cleared by an admin or captain removal.';
+
+-- <<< 20261208004500_waitlist_join_notified_at.sql <<<
+
+-- >>> 20261208013800_security_review_policy_and_grant_tightening.sql >>>
 
 -- Security review 2026-12-07, part 1: grants, extensions and two read policies.
 --
@@ -3922,25 +3943,4 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.access_code_usage TO service_role
 -- views to anon and authenticated over /graphql/v1. Production does not have it.
 DROP EXTENSION IF EXISTS pg_graphql;
 
--- <<< 20261207210000_security_review_policy_and_grant_tightening.sql <<<
-
--- >>> 20261208004500_waitlist_join_notified_at.sql >>>
-
--- waitlists.join_notified_at: when admins and captains were last notified that this
--- member joined this waitlist.
---
--- /api/join-waitlist skips re-sending those notifications when a member leaves and
--- rejoins within 24 hours of the last one. The window is measured from this column
--- (not joined_at, which every rejoin resets), and an admin or captain removal clears
--- it, so a rejoin after that always notifies.
---
--- Additive, nullable, no default, nothing destructive: safe to apply early. Existing
--- rows stay NULL, which means "notify on the next join". The column inherits the
--- table's existing grants (waitlists is written with the service role).
-
-ALTER TABLE public.waitlists ADD COLUMN IF NOT EXISTS join_notified_at timestamptz;
-
-COMMENT ON COLUMN public.waitlists.join_notified_at IS
-  'When admins and captains were last notified of this member joining; NULL means notify on the next join. Cleared by an admin or captain removal.';
-
--- <<< 20261208004500_waitlist_join_notified_at.sql <<<
+-- <<< 20261208013800_security_review_policy_and_grant_tightening.sql <<<
