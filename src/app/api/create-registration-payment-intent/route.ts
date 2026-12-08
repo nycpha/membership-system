@@ -608,7 +608,10 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json()
-    const { registrationId, categoryId, amount, presaleCode, discountCode, usePaymentPlan, policiesAccepted } = body
+    // `amount` from the client is informational only: the price charged is always
+    // computed server-side from registration_categories.price and a validated
+    // discount code, so a tampered request cannot register for less than the price.
+    const { registrationId, categoryId, amount: clientAmount, presaleCode, discountCode, usePaymentPlan, policiesAccepted } = body
 
     // Validate payment plan eligibility if requested
     if (usePaymentPlan) {
@@ -628,7 +631,7 @@ export async function POST(request: NextRequest) {
       userEmail: user.email,
       registrationId: registrationId,
       categoryId: categoryId,
-      amountCents: amount,
+      amountCents: typeof clientAmount === 'number' ? clientAmount : undefined,
       discountCode: discountCode,
       paymentIntentId: undefined, // Will be set after Stripe payment intent creation
       endpoint: '/api/create-registration-payment-intent',
@@ -636,13 +639,13 @@ export async function POST(request: NextRequest) {
     }
     setPaymentContext(paymentContext)
 
-    // Validate required fields (amount can be 0 for free registrations)
-    if (!registrationId || !categoryId || amount === undefined || amount === null) {
-      const error = new Error('Missing required fields: registrationId, categoryId, amount')
+    // Validate required fields
+    if (!registrationId || !categoryId) {
+      const error = new Error('Missing required fields: registrationId, categoryId')
       capturePaymentError(error, paymentContext, 'warning')
       
       return NextResponse.json(
-        { error: 'Missing required fields: registrationId, categoryId, amount' },
+        { error: 'Missing required fields: registrationId, categoryId' },
         { status: 400 }
       )
     }
@@ -657,21 +660,6 @@ export async function POST(request: NextRequest) {
     }
 
     await logPolicyAcceptance(adminSupabase, user.id, 'registration')
-
-    // Handle free registration (amount = 0) - no Stripe payment needed
-    if (amount === 0) {
-      return await handleFreeRegistration({
-        supabase,
-        user,
-        registrationId,
-        categoryId,
-        presaleCode,
-        discountCode,
-        paymentContext,
-        startTime,
-        request
-      })
-    }
 
     // Fetch registration details with category and season info first (needed for discount calculation)
     const { data: registration, error: registrationError } = await supabase
@@ -701,6 +689,33 @@ export async function POST(request: NextRequest) {
     if (!selectedCategory) {
       capturePaymentError(new Error('Category not found'), paymentContext, 'error')
       return NextResponse.json({ error: 'Category not found' }, { status: 404 })
+    }
+
+    // The price is the category's, never the client's.
+    const amount: number = selectedCategory.price ?? 0
+    if (typeof clientAmount === 'number' && clientAmount !== amount && clientAmount !== 0) {
+      logger.logPaymentProcessing(
+        'registration-client-amount-mismatch',
+        'Client-supplied amount differs from category price; using category price',
+        { userId: user.id, registrationId, categoryId, clientAmount, categoryPrice: amount },
+        'warn'
+      )
+    }
+
+    // Free category: no Stripe payment and no discount to apply. The free handler
+    // runs its own membership and goalie checks.
+    if (amount === 0) {
+      return await handleFreeRegistration({
+        supabase,
+        user,
+        registrationId,
+        categoryId,
+        presaleCode,
+        discountCode: undefined,
+        paymentContext,
+        startTime,
+        request
+      })
     }
 
     // Validate registration eligibility using shared service

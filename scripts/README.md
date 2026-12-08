@@ -19,14 +19,14 @@ node test-payment-processor.js
 ### `/debug/` - Debug Scripts  
 Scripts for troubleshooting and debugging specific issues.
 
-- `debug-registrations.js` - Debug registration system issues
-- `debug-browse-flow.js` - Debug user browsing and registration flow
-- `debug-rls.js` - Debug Row Level Security (RLS) policy issues
+- `debug-user-invoices.js` - A user's invoices and payments
+- `debug-user-sync-logs.js` - A user's Xero sync logs
+
+These read `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from the environment. Never hardcode a key in a script.
 
 **Usage:**
 ```bash
-cd scripts/debug
-node debug-registrations.js
+node scripts/debug/debug-user-invoices.js <user_id>
 ```
 
 ### `/admin/` - Administrative Scripts
