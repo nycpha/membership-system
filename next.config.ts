@@ -1,7 +1,23 @@
 import { withSentryConfig } from "@sentry/nextjs";
 import type { NextConfig } from "next";
 
+// Baseline security headers for every response. No full Content-Security-Policy
+// yet (Stripe, Sentry and Google sign-in each need script/frame allowances that
+// would have to be enumerated and tested); frame-ancestors alone stops clickjacking
+// of the admin and payment pages.
+const securityHeaders = [
+  { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+]
+
 const nextConfig: NextConfig = {
+  async headers() {
+    return [{ source: '/:path*', headers: securityHeaders }]
+  },
   env: {
     // Inlined at build time so instrumentation-client.ts can tag Sentry events
     // with the real deployment environment. Relying on the "Automatically

@@ -544,8 +544,13 @@ function refreshUsers() {
 
   const rows = JSON.parse(response.getContentText()).rows;
   const header = ['member_id', 'first_name', 'last_name', 'email', 'membership_status', 'valid_until', 'onboarding_completed_at'];
+  // Members edit their own names. setValues treats a string starting with = + - @ as a
+  // formula, so prefix those with ' to keep them as plain text.
+  const asText = function (v) {
+    return typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? "'" + v : v;
+  };
   const values = [header].concat(rows.map(function (r) {
-    return header.map(function (key) { return r[key]; });
+    return header.map(function (key) { return asText(r[key]); });
   }));
 
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Members');
@@ -555,6 +560,8 @@ function refreshUsers() {
 ```
 
 Then Triggers → Add Trigger → `refreshUsers`, time-driven, daily.
+
+The JSON response returns values exactly as stored, so a consumer that writes them into a spreadsheet must neutralise formula-like strings itself, as `asText` does above. `format=csv` applies the same `'` prefix on the server.
 
 `IMPORTDATA` and `IMPORTJSON` can't be used: neither can send an `Authorization` header, which is exactly why the previous approach reached for a public endpoint. That constraint is the point — if a formula can read it without credentials, so can the internet.
 
