@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { logger } from '@/lib/logging/logger'
 
@@ -42,8 +42,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    // Get discount usage grouped by season and category for non-expired seasons
-    const { data: discountUsage, error: usageError } = await supabase
+    // Get discount usage grouped by season and category for non-expired seasons.
+    // Read with the service role: the view joins discount_codes and discount_categories,
+    // which members cannot read, so under the member's RLS the category would come back
+    // NULL. Scoped to userId, which is the caller unless an admin asked for someone else.
+    const { data: discountUsage, error: usageError } = await createAdminClient()
       .from('discount_usage_computed')
       .select('amount_saved, season_name, season_end_date, discount_category_id, discount_category_name')
       .eq('user_id', userId)
