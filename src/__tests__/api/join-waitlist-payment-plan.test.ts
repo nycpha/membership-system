@@ -65,7 +65,7 @@ let writtenWaitlistRow: Record<string, unknown> | undefined
 
 function setup(
   planUser: { payment_plan_enabled: boolean; stripe_payment_method_id: string | null },
-  previousEntry?: { joined_at: string }
+  previousEntry?: { joined_at?: string; join_notified_at: string | null }
 ) {
   writtenWaitlistRow = undefined
   const from = jest.fn((table: string) => {
@@ -86,7 +86,7 @@ function setup(
             if (ops.includes('insert') || ops.includes('update')) return { data: { id: 'wl-1', ...writtenWaitlistRow } }
             // A previously removed entry, when the test is about rejoining.
             if (previousEntry) {
-              return { data: { id: 'wl-1', position: 1, removed_at: '2026-12-01T00:00:00Z', joined_at: previousEntry.joined_at } }
+              return { data: { id: 'wl-1', position: 1, removed_at: '2026-12-01T00:00:00Z', joined_at: previousEntry.joined_at ?? '2026-11-01T00:00:00Z', join_notified_at: previousEntry.join_notified_at } }
             }
             return { data: null }
           },
@@ -201,8 +201,9 @@ describe('POST /api/join-waitlist - security review follow-ups', () => {
     expect(writtenWaitlistRow).toBeUndefined()
   })
 
-  it('does not re-notify admins and captains when a member rejoins within a day', async () => {
-    setup({ payment_plan_enabled: false, stripe_payment_method_id: 'pm_1' }, { joined_at: new Date(Date.now() - 60 * 60 * 1000).toISOString() })
+  it('does not re-notify admins and captains when a member rejoins within a day of the last notification', async () => {
+    const lastNotified = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+    setup({ payment_plan_enabled: false, stripe_payment_method_id: 'pm_1' }, { join_notified_at: lastNotified })
     const { stageCaptainRosterChangeNotification } = jest.requireMock('@/lib/email/captain-notifications')
     const { stageAdminNewRegistrationNotification } = jest.requireMock('@/lib/email/admin-notifications')
 
@@ -210,13 +211,14 @@ describe('POST /api/join-waitlist - security review follow-ups', () => {
     await new Promise((resolve) => setImmediate(resolve))
 
     expect(status).toBe(200)
-    expect(writtenWaitlistRow).toMatchObject({ removed_at: null })
+    // The window stays anchored to the last notification, not restarted by this rejoin.
+    expect(writtenWaitlistRow).toMatchObject({ removed_at: null, join_notified_at: lastNotified })
     expect(stageCaptainRosterChangeNotification).not.toHaveBeenCalled()
     expect(stageAdminNewRegistrationNotification).not.toHaveBeenCalled()
   })
 
-  it('notifies again when the previous join was more than a day ago', async () => {
-    setup({ payment_plan_enabled: false, stripe_payment_method_id: 'pm_1' }, { joined_at: '2026-01-01T00:00:00Z' })
+  it('notifies again when the last notification was more than a day ago', async () => {
+    setup({ payment_plan_enabled: false, stripe_payment_method_id: 'pm_1' }, { join_notified_at: '2026-01-01T00:00:00Z' })
     const { stageCaptainRosterChangeNotification } = jest.requireMock('@/lib/email/captain-notifications')
 
     const { status } = await join({})
@@ -224,5 +226,29 @@ describe('POST /api/join-waitlist - security review follow-ups', () => {
 
     expect(status).toBe(200)
     expect(stageCaptainRosterChangeNotification).toHaveBeenCalled()
+    expect(writtenWaitlistRow?.join_notified_at).not.toBe('2026-01-01T00:00:00Z')
+  })
+
+  it('notifies on a quick rejoin after an admin or captain removal (join_notified_at cleared)', async () => {
+    setup({ payment_plan_enabled: false, stripe_payment_method_id: 'pm_1' }, { joined_at: new Date().toISOString(), join_notified_at: null })
+    const { stageCaptainRosterChangeNotification } = jest.requireMock('@/lib/email/captain-notifications')
+    const { stageAdminNewRegistrationNotification } = jest.requireMock('@/lib/email/admin-notifications')
+
+    const { status } = await join({})
+    await new Promise((resolve) => setImmediate(resolve))
+
+    expect(status).toBe(200)
+    expect(stageCaptainRosterChangeNotification).toHaveBeenCalled()
+    expect(stageAdminNewRegistrationNotification).toHaveBeenCalled()
+    expect(typeof writtenWaitlistRow?.join_notified_at).toBe('string')
+  })
+
+  it('records join_notified_at on a first join', async () => {
+    setup({ payment_plan_enabled: false, stripe_payment_method_id: 'pm_1' })
+
+    const { status } = await join({})
+
+    expect(status).toBe(200)
+    expect(typeof writtenWaitlistRow?.join_notified_at).toBe('string')
   })
 })
