@@ -201,8 +201,8 @@ describe('POST /api/join-waitlist - security review follow-ups', () => {
     expect(writtenWaitlistRow).toBeUndefined()
   })
 
-  it('does not re-notify admins and captains when a member rejoins within a day of the last notification', async () => {
-    const lastNotified = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+  it('does not re-notify admins and captains when a member rejoins within 15 minutes of the last notification', async () => {
+    const lastNotified = new Date(Date.now() - 5 * 60 * 1000).toISOString()
     setup({ payment_plan_enabled: false, stripe_payment_method_id: 'pm_1' }, { join_notified_at: lastNotified })
     const { stageCaptainRosterChangeNotification } = jest.requireMock('@/lib/email/captain-notifications')
     const { stageAdminNewRegistrationNotification } = jest.requireMock('@/lib/email/admin-notifications')
@@ -217,8 +217,9 @@ describe('POST /api/join-waitlist - security review follow-ups', () => {
     expect(stageAdminNewRegistrationNotification).not.toHaveBeenCalled()
   })
 
-  it('notifies again when the last notification was more than a day ago', async () => {
-    setup({ payment_plan_enabled: false, stripe_payment_method_id: 'pm_1' }, { join_notified_at: '2026-01-01T00:00:00Z' })
+  it('notifies again when the last notification was more than 15 minutes ago', async () => {
+    const lastNotified = new Date(Date.now() - 20 * 60 * 1000).toISOString()
+    setup({ payment_plan_enabled: false, stripe_payment_method_id: 'pm_1' }, { join_notified_at: lastNotified })
     const { stageCaptainRosterChangeNotification } = jest.requireMock('@/lib/email/captain-notifications')
 
     const { status } = await join({})
@@ -226,7 +227,7 @@ describe('POST /api/join-waitlist - security review follow-ups', () => {
 
     expect(status).toBe(200)
     expect(stageCaptainRosterChangeNotification).toHaveBeenCalled()
-    expect(writtenWaitlistRow?.join_notified_at).not.toBe('2026-01-01T00:00:00Z')
+    expect(writtenWaitlistRow?.join_notified_at).not.toBe(lastNotified)
   })
 
   it('notifies on a quick rejoin after an admin or captain removal (join_notified_at cleared)', async () => {

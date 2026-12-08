@@ -22,7 +22,7 @@ import { scheduleSentryFlush } from '@/lib/sentry-flush'
 import { POLICIES_REQUIRED_API_ERROR } from '@/lib/policies'
 
 // Admin and captain waitlist notifications are not re-sent for a rejoin within this window.
-const REJOIN_NOTIFY_COOLDOWN_MS = 24 * 60 * 60 * 1000
+const REJOIN_NOTIFY_COOLDOWN_MS = 15 * 60 * 1000
 
 /** Row shape of `waitlists`, as inserted/updated below (not in generated Supabase types). */
 interface WaitlistRow {
