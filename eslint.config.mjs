@@ -44,7 +44,9 @@ const eslintConfig = [
     },
   },
   {
-    files: ["scripts/**/*.js"],
+    // CommonJS Node scripts (and the Jest test environment, loaded by Jest's
+    // own require outside the transform pipeline).
+    files: ["scripts/**/*.js", "jest.single-context-environment.js"],
     rules: {
       "@typescript-eslint/no-require-imports": "off",
       "no-console": "off",
