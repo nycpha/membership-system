@@ -57,7 +57,7 @@
     "eslint-config-next": "^16.1.6",
     "jest": "^30.5.2",
     "jest-environment-node": "^30.5.2",
-    "node-html-parser": "^9.0.7",
+    "node-html-parser": "^9.0.22",
     "supabase": "^3.1.0",
     "tailwindcss": "^4.3.5",
     "ts-jest": "^29.4.15",
