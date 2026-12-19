@@ -157,3 +157,5 @@ npm view test-exclude@latest dependencies
 ### Also cleared by `npm update` (no override)
 
 `terser` (#199, now 5.51.4) and `cross-spawn` (#198, now 7.1.2) were fixed by a plain lockfile update within their existing semver ranges.
+
+`semver` (GHSA-rfgr-cjwv-66j6, ReDoS in range parsing, flagged by `npm audit` before Dependabot opened an alert) was fixed the same way: `6.3.1` → `6.3.2` (Babel, `eslint-plugin-import`, `eslint-plugin-react`) and `7.8.5` → `7.8.6`, via `npm update semver`.
