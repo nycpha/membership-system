@@ -47,20 +47,20 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
+    "@jest/fake-timers": "^30.5.2",
     "@tailwindcss/postcss": "^4.3.5",
-    "@types/jest": "^29.5.14",
+    "@types/jest": "^30.0.0",
     "@types/node": "^24.19.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "^16.1.6",
-    "jest": "^29.7.0",
-    "jest-environment-node": "^29.7.0",
-    "jest-environment-node-single-context": "^29.4.0",
+    "jest": "^30.5.2",
+    "jest-environment-node": "^30.5.2",
     "node-html-parser": "^9.0.22",
     "supabase": "^3.1.0",
     "tailwindcss": "^4.3.5",
-    "ts-jest": "^29.4.1",
+    "ts-jest": "^29.4.15",
     "typescript": "^5"
   },
   "optionalDependencies": {
@@ -72,6 +72,19 @@
     "js-yaml": "^5.4.2",
     "@sentry/bundler-plugin-core": {
       "glob": "^14.0.6"
+    },
+    "@jest/reporters": {
+      "glob": "^14.0.6"
+    },
+    "jest-config": {
+      "glob": "^14.0.6"
+    },
+    "jest-runtime": {
+      "glob": "^14.0.6"
+    },
+    "test-exclude": {
+      "glob": "^14.0.6",
+      "minimatch": "^11.0.8"
     }
   },
   "//overrides": "Temporary overrides to force patched versions of transitive deps with security vulnerabilities. Remove each entry once the upstream package has updated. See dependency-overrides.md for details.",
