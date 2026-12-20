@@ -12,6 +12,18 @@ const eslintConfig = [
   ...nextCoreWebVitals,
   ...nextTypescript,
   {
+    // eslint-config-next 16.5 enables these React Compiler rules as errors.
+    // Existing code has ~100 findings and the compiler is not enabled, so
+    // they warn for now. Fix them and remove this block: #573.
+    rules: {
+      "react-hooks/error-boundaries": "warn",
+      "react-hooks/set-state-in-effect": "warn",
+      "react-hooks/immutability": "warn",
+      "react-hooks/static-components": "warn",
+      "react-hooks/preserve-manual-memoization": "warn",
+    },
+  },
+  {
     // console.* is disallowed outright: anything audit-worthy belongs in
     // the centralized logger (src/lib/logging/logger.ts), and scratch
     // debugging must not be committed (see
