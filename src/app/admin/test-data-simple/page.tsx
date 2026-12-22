@@ -48,7 +48,10 @@ export default function SimpleTestDataPage() {
   }
 
   useEffect(() => {
-    loadData()
+    const loadInitialData = async () => {
+      await loadData()
+    }
+    loadInitialData()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatDateString } from '@/lib/date-utils'
 
@@ -390,59 +390,67 @@ export default function RegistrationPurchase({
     // Keep showSurvey true so they can restart
   }
 
-  // Validate discount code
-  const validateDiscountCode = useCallback(async (code: string) => {
-    if (!code.trim() || !selectedCategoryId) {
-      setDiscountValidation(null)
-      return
-    }
-    
-    setIsValidatingDiscount(true)
-    try {
-      const response = await fetch('/api/validate-discount-code', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          code: code.trim(),
-          registrationId: registration.id,
-          amount: originalAmount
-        }),
-      })
-
-      if (response.ok) {
-        const result = await response.json()
-        setDiscountValidation(result)
-      } else {
-        const errorData = await response.json()
-        setDiscountValidation({ 
-          isValid: false, 
-          error: errorData.error || 'Invalid discount code' 
-        })
-      }
-    } catch {
-      setDiscountValidation({
-        isValid: false,
-        error: 'Failed to validate discount code'
-      })
-    } finally {
-      setIsValidatingDiscount(false)
-    }
-  }, [selectedCategoryId, registration.id, originalAmount])
-
   // Validate discount when code or selected category changes
   useEffect(() => {
-    if (discountCode && selectedCategoryId) {
-      const timeoutId = setTimeout(() => {
-        validateDiscountCode(discountCode)
-      }, 500) // Debounce validation
+    if (!discountCode || !selectedCategoryId) return
 
-      return () => clearTimeout(timeoutId)
-    } else {
-      setDiscountValidation(null)
+    // Set when the code or category changes mid-request, so a late response can't bring back a
+    // discount for a code that has since been edited or cleared
+    let ignore = false
+    const applyValidation = (result: DiscountValidationResult) => {
+      if (!ignore) setDiscountValidation(result)
     }
-  }, [discountCode, selectedCategoryId, validateDiscountCode])
+
+    const validateDiscountCode = async (code: string) => {
+      setIsValidatingDiscount(true)
+      try {
+        const response = await fetch('/api/validate-discount-code', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            code: code.trim(),
+            registrationId: registration.id,
+            amount: originalAmount
+          }),
+        })
+
+        if (response.ok) {
+          const result = await response.json()
+          applyValidation(result)
+        } else {
+          const errorData = await response.json()
+          applyValidation({ 
+            isValid: false, 
+            error: errorData.error || 'Invalid discount code' 
+          })
+        }
+      } catch {
+        applyValidation({
+          isValid: false,
+          error: 'Failed to validate discount code'
+        })
+      } finally {
+        setIsValidatingDiscount(false)
+      }
+    }
+
+    const timeoutId = setTimeout(() => {
+      validateDiscountCode(discountCode)
+    }, 500) // Debounce validation
+
+    return () => {
+      ignore = true
+      clearTimeout(timeoutId)
+    }
+  }, [discountCode, selectedCategoryId, registration.id, originalAmount])
+
+  const handleDiscountCodeChange = (value: string) => {
+    const code = value.toUpperCase().trim()
+    setDiscountCode(code)
+    if (!code) setDiscountValidation(null)
+  }
 
   const handlePurchase = async () => {
     if (!selectedCategoryId) {
@@ -1337,7 +1345,7 @@ export default function RegistrationPurchase({
               <input
                 type="text"
                 value={discountCode}
-                onChange={(e) => setDiscountCode(e.target.value.toUpperCase().trim())}
+                onChange={(e) => handleDiscountCodeChange(e.target.value)}
                 placeholder="Enter discount code"
                 className="w-full px-3 py-2 border border-green-300 rounded-md text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 mt-2"
               />

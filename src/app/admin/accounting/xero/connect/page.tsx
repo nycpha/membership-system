@@ -4,6 +4,29 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 
+function getErrorMessage(errorCode: string): string {
+  switch (errorCode) {
+    case 'access_denied':
+      return 'Access was denied. Please try again and accept the permissions.'
+    case 'no_code':
+      return 'No authorization code received from Xero. Please try again.'
+    case 'token_exchange_failed':
+      return 'Failed to exchange authorization code for tokens. Please try again.'
+    case 'no_tenants':
+      return 'No Xero organizations found. Please ensure you have access to at least one Xero organization.'
+    case 'token_storage_failed':
+      return 'Failed to store Xero tokens. Please check your database connection.'
+    case 'callback_failed':
+      return 'OAuth callback failed. Please try again.'
+    case 'missing_state':
+      return 'Your session expired before Xero redirected back. Please try connecting again.'
+    case 'state_mismatch':
+      return 'Security check failed for this connection attempt. Please try connecting again.'
+    default:
+      return `Connection failed: ${errorCode}. Please try again.`
+  }
+}
+
 export default function XeroConnectPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -83,29 +106,6 @@ export default function XeroConnectPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to connect to Xero')
       setLoading(false)
-    }
-  }
-
-  const getErrorMessage = (errorCode: string): string => {
-    switch (errorCode) {
-      case 'access_denied':
-        return 'Access was denied. Please try again and accept the permissions.'
-      case 'no_code':
-        return 'No authorization code received from Xero. Please try again.'
-      case 'token_exchange_failed':
-        return 'Failed to exchange authorization code for tokens. Please try again.'
-      case 'no_tenants':
-        return 'No Xero organizations found. Please ensure you have access to at least one Xero organization.'
-      case 'token_storage_failed':
-        return 'Failed to store Xero tokens. Please check your database connection.'
-      case 'callback_failed':
-        return 'OAuth callback failed. Please try again.'
-      case 'missing_state':
-        return 'Your session expired before Xero redirected back. Please try connecting again.'
-      case 'state_mismatch':
-        return 'Security check failed for this connection attempt. Please try connecting again.'
-      default:
-        return `Connection failed: ${errorCode}. Please try again.`
     }
   }
 

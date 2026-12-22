@@ -55,7 +55,10 @@ export default function XeroIntegrationPage() {
   }, [showError])
 
   useEffect(() => {
-    fetchStatus()
+    const loadInitialData = async () => {
+      await fetchStatus()
+    }
+    loadInitialData()
   }, [fetchStatus])
 
   const handleConnect = async () => {

@@ -49,7 +49,6 @@ export default function RegistrationAlternatesSection({
 
   const fetchGames = useCallback(async () => {
     try {
-      setLoading(true)
       const response = await fetch(`/api/alternate-registrations?registrationId=${registration.id}`)
 
       if (!response.ok) {
@@ -68,8 +67,17 @@ export default function RegistrationAlternatesSection({
 
   // Fetch games for this registration
   useEffect(() => {
-    fetchGames()
+    const loadInitialData = async () => {
+      await fetchGames()
+    }
+    loadInitialData()
   }, [fetchGames])
+
+  const handleRetry = () => {
+    setLoading(true)
+    setError('')
+    fetchGames()
+  }
 
   const handleGameCreated = (game: Game) => {
     // Add the new game to the list and sort by gameDate (descending, like the API)
@@ -204,7 +212,7 @@ export default function RegistrationAlternatesSection({
           <div className="text-center py-8">
             <div className="text-red-600 text-sm">{error}</div>
             <button
-              onClick={() => fetchGames()}
+              onClick={handleRetry}
               className="mt-2 text-blue-600 hover:text-blue-500 text-sm font-medium"
             >
               Try Again

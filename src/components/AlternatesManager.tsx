@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AlternatesAccessResult } from '@/lib/utils/alternates-access'
 import { logger } from '@/lib/logging/logger'
 import RegistrationAlternatesSection from '@/components/RegistrationAlternatesSection'
@@ -49,9 +49,12 @@ export default function AlternatesManager({ registrations, seasons: rawSeasons, 
   )
   const [selectedSeasonId, setSelectedSeasonId] = useState<string>(() => getDefaultSeasonId(seasons) ?? '')
   const [selectedRegistration, setSelectedRegistration] = useState<string>('')
-  const [registrationsWithGames, setRegistrationsWithGames] = useState<RegistrationWithGames[]>([])
-  const [overviewLoading, setOverviewLoading] = useState(true)
-  const [overviewError, setOverviewError] = useState<string | null>(null)
+  // The overview result, tagged with the registrations it was fetched for
+  const [overview, setOverview] = useState<{
+    source: typeof registrations
+    registrations: RegistrationWithGames[]
+    error: string | null
+  } | null>(null)
 
   const selectedSeason = seasons.find(season => season.id === selectedSeasonId) || null
 
@@ -70,46 +73,54 @@ export default function AlternatesManager({ registrations, seasons: rawSeasons, 
     ? registrationsForSeason.find(reg => reg.id === selectedRegistration)
     : null
 
-  const fetchRegistrationsGames = useCallback(async () => {
-    try {
-      setOverviewLoading(true)
-      setOverviewError(null)
-
-      if (registrationsForSeason.length === 0) {
-        setRegistrationsWithGames([])
-        return
-      }
-
-      // Fetch games for all of this season's registrations in a single batched request
-      const registrationIds = registrationsForSeason.map(r => encodeURIComponent(r.id)).join(',')
-      const response = await fetch(`/api/alternate-registrations/batch?registrationIds=${registrationIds}`)
-
-      if (!response.ok) {
-        throw new Error(`Batch request failed with status ${response.status}`)
-      }
-
-      const data = await response.json()
-      const gamesByRegistration: Record<string, RegistrationWithGames['games']> = data.games || {}
-
-      const registrationsWithGamesData = registrationsForSeason.map(registration => ({
-        ...registration,
-        games: gamesByRegistration[registration.id] || []
-      }))
-
-      setRegistrationsWithGames(registrationsWithGamesData)
-    } catch (error) {
-      logger.error('admin-action', 'fetch-registrations-games-error', 'Error fetching registrations games for alternates overview', { error: error instanceof Error ? error.message : String(error) })
-      setRegistrationsWithGames([])
-      setOverviewError('Couldn\'t load the activity overview. Please try refreshing the page.')
-    } finally {
-      setOverviewLoading(false)
-    }
-  }, [registrationsForSeason])
-
   // Fetch games for the current season's registrations for the overview
   useEffect(() => {
+    if (registrationsForSeason.length === 0) return
+
+    // Set when the season changes mid-request, so a slow response can't replace a newer one
+    let ignore = false
+
+    const fetchRegistrationsGames = async () => {
+      try {
+        // Fetch games for all of this season's registrations in a single batched request
+        const registrationIds = registrationsForSeason.map(r => encodeURIComponent(r.id)).join(',')
+        const response = await fetch(`/api/alternate-registrations/batch?registrationIds=${registrationIds}`)
+
+        if (!response.ok) {
+          throw new Error(`Batch request failed with status ${response.status}`)
+        }
+
+        const data = await response.json()
+        const gamesByRegistration: Record<string, RegistrationWithGames['games']> = data.games || {}
+
+        const registrationsWithGamesData = registrationsForSeason.map(registration => ({
+          ...registration,
+          games: gamesByRegistration[registration.id] || []
+        }))
+
+        if (!ignore) {
+          setOverview({ source: registrationsForSeason, registrations: registrationsWithGamesData, error: null })
+        }
+      } catch (error) {
+        logger.error('admin-action', 'fetch-registrations-games-error', 'Error fetching registrations games for alternates overview', { error: error instanceof Error ? error.message : String(error) })
+        if (!ignore) {
+          setOverview({
+            source: registrationsForSeason,
+            registrations: [],
+            error: 'Couldn\'t load the activity overview. Please try refreshing the page.'
+          })
+        }
+      }
+    }
+
     fetchRegistrationsGames()
-  }, [fetchRegistrationsGames])
+    return () => { ignore = true }
+  }, [registrationsForSeason])
+
+  const currentOverview = overview?.source === registrationsForSeason ? overview : null
+  const overviewLoading = registrationsForSeason.length > 0 && !currentOverview
+  const overviewError = currentOverview?.error ?? null
+  const registrationsWithGames = currentOverview?.registrations ?? []
 
   return (
     <div className="space-y-6">
@@ -184,6 +195,7 @@ export default function AlternatesManager({ registrations, seasons: rawSeasons, 
       {/* Selected Registration Section */}
       {selectedRegistrationData ? (
         <RegistrationAlternatesSection
+          key={selectedRegistrationData.id}
           registration={selectedRegistrationData}
           userAccess={userAccess}
         />

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useMemo } from 'react'
 import { useToast } from '@/contexts/ToastContext'
 import SyncStatus from './SyncStatus'
 import { logger } from '@/lib/logging/logger'
@@ -47,13 +47,6 @@ export default function XeroAccountsSection() {
 
   const { showError, showSuccess } = useToast()
 
-  // Fetch accounts when section is opened
-  useEffect(() => {
-    if (isOpen && accounts.length === 0) {
-      fetchAccounts()
-    }
-  }, [isOpen, accounts.length])
-
   // Memoized filtered accounts - only recalculate when dependencies change
   const filteredAccounts = useMemo(() => {
     let filtered = accounts
@@ -81,11 +74,6 @@ export default function XeroAccountsSection() {
     return filtered
   }, [accounts, searchTerm, typeFilter, inUseFilter])
 
-  // Reset to first page when filters change
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [searchTerm, typeFilter, inUseFilter])
-
   const fetchAccounts = async () => {
     setLoading(true)
     setSyncError(null)
@@ -105,6 +93,14 @@ export default function XeroAccountsSection() {
     } finally {
       setLoading(false)
     }
+  }
+
+  // Fetch accounts when section is opened
+  const handleToggleOpen = () => {
+    if (!isOpen && accounts.length === 0) {
+      fetchAccounts()
+    }
+    setIsOpen(!isOpen)
   }
 
   const handleSync = async () => {
@@ -144,7 +140,7 @@ export default function XeroAccountsSection() {
       <div className="flex items-center justify-between mb-4">
         <div className="flex-1">
           <button
-            onClick={() => setIsOpen(!isOpen)}
+            onClick={handleToggleOpen}
             className="flex items-center gap-2 text-lg font-semibold hover:text-blue-600"
           >
             <svg
@@ -193,7 +189,10 @@ export default function XeroAccountsSection() {
               <input
                 type="text"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value)
+                  setCurrentPage(1)
+                }}
                 placeholder="Search by code or name..."
                 className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm"
               />
@@ -206,7 +205,10 @@ export default function XeroAccountsSection() {
               </label>
               <select
                 value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value)}
+                onChange={(e) => {
+                  setTypeFilter(e.target.value)
+                  setCurrentPage(1)
+                }}
                 className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm"
               >
                 <option value="">All Types</option>
@@ -222,7 +224,10 @@ export default function XeroAccountsSection() {
                 <input
                   type="checkbox"
                   checked={inUseFilter}
-                  onChange={(e) => setInUseFilter(e.target.checked)}
+                  onChange={(e) => {
+                    setInUseFilter(e.target.checked)
+                    setCurrentPage(1)
+                  }}
                   className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                 />
                 <span className="text-sm font-medium text-gray-700">

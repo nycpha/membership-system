@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useToast } from '@/contexts/ToastContext'
 import { formatTime, formatDateTime } from '@/lib/date-utils'
 import { logger } from '@/lib/logging/logger'
@@ -31,13 +31,7 @@ export default function SyncButtons() {
   
   const { showError, showSuccess } = useToast()
 
-  // Fetch counts on component mount
-  useEffect(() => {
-    fetchCounts()
-  }, [])
-
-  const fetchCounts = async () => {
-    setLoadingCounts(true)
+  const fetchCounts = useCallback(async () => {
     try {
       const [emailResponse, accountingResponse, emailSyncResponse, xeroSyncResponse, accountsResponse] = await Promise.all([
         fetch('/api/admin/sync-emails'),
@@ -114,6 +108,19 @@ export default function SyncButtons() {
     } finally {
       setLoadingCounts(false)
     }
+  }, [])
+
+  // Fetch counts on component mount
+  useEffect(() => {
+    const loadInitialData = async () => {
+      await fetchCounts()
+    }
+    loadInitialData()
+  }, [fetchCounts])
+
+  const refreshCounts = async () => {
+    setLoadingCounts(true)
+    await fetchCounts()
   }
 
   const handleEmailSync = async () => {
@@ -129,7 +136,7 @@ export default function SyncButtons() {
             failed: 0
           }
         }))
-        await fetchCounts() // Refresh counts
+        await refreshCounts() // Refresh counts
       } else {
         logger.error('admin-action', 'email-sync-failed', 'Email sync failed', { status: response.status })
       }
@@ -165,7 +172,7 @@ export default function SyncButtons() {
           showError(`Manual sync partially completed: ${total_synced} synced, ${total_failed} failed`)
         }
 
-        await fetchCounts() // Refresh counts
+        await refreshCounts() // Refresh counts
       } else {
         const errorData = await response.json()
         showError(errorData.message || errorData.error || 'Failed to trigger manual sync')
@@ -194,7 +201,7 @@ export default function SyncButtons() {
 
         showSuccess(`Accounting codes synced successfully: ${data.totalAccounts} accounts`)
 
-        await fetchCounts() // Refresh counts
+        await refreshCounts() // Refresh counts
       } else {
         const errorData = await response.json()
         showError(errorData.error || 'Failed to sync accounting codes')

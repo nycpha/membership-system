@@ -8,6 +8,7 @@ import ConfirmationDialog from '@/components/ConfirmationDialog'
 import PasskeyRemovalHelpDialog from '@/components/PasskeyRemovalHelpDialog'
 import { formatDate } from '@/lib/date-utils'
 import { logger } from '@/lib/logging/logger'
+import { useHydrated } from '@/hooks/useHydrated'
 import {
   isWebAuthnSupported,
   isUserCancelledError,
@@ -27,7 +28,7 @@ export default function PasskeysSection() {
   const [passkeys, setPasskeys] = useState<PasskeyItem[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
-  const [supported, setSupported] = useState(false)
+  const supported = useHydrated() && isWebAuthnSupported()
   const [adding, setAdding] = useState(false)
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
@@ -40,7 +41,6 @@ export default function PasskeysSection() {
   const { showSuccess, showError } = useToast()
 
   const loadPasskeys = useCallback(async () => {
-    setLoading(true)
     const { data, error } = await supabase.auth.passkey.list()
     if (error) {
       logger.logSystem('load-passkeys-error', 'Error loading passkeys', { error: error.message }, 'error')
@@ -53,9 +53,16 @@ export default function PasskeysSection() {
   }, [supabase])
 
   useEffect(() => {
-    setSupported(isWebAuthnSupported())
-    loadPasskeys()
+    const loadInitialData = async () => {
+      await loadPasskeys()
+    }
+    loadInitialData()
   }, [loadPasskeys])
+
+  const reloadPasskeys = async () => {
+    setLoading(true)
+    await loadPasskeys()
+  }
 
   const handleAdd = async () => {
     setAdding(true)
@@ -79,7 +86,7 @@ export default function PasskeysSection() {
       }
 
       showSuccess('Passkey created!', 'You can now sign in with your passkey.')
-      await loadPasskeys()
+      await reloadPasskeys()
     } catch (error) {
       if (!isUserCancelledError(error)) {
         logger.logSystem('passkey-registration-error', 'Passkey registration error', { error: error instanceof Error ? error.message : String(error) }, 'error')
@@ -112,7 +119,7 @@ export default function PasskeysSection() {
       } else {
         showSuccess('Passkey renamed', `Now called "${friendlyName}".`)
         setRenamingId(null)
-        await loadPasskeys()
+        await reloadPasskeys()
       }
     } finally {
       setSavingRename(false)
@@ -130,7 +137,7 @@ export default function PasskeysSection() {
         showError('Delete failed', error.message || 'Could not delete this passkey.')
       } else {
         showSuccess('Passkey deleted', 'You may also want to remove it from your device\'s password manager.')
-        await loadPasskeys()
+        await reloadPasskeys()
       }
     } finally {
       setDeleting(false)
@@ -172,7 +179,7 @@ export default function PasskeysSection() {
             We couldn&apos;t load your passkeys.{' '}
             <button
               type="button"
-              onClick={loadPasskeys}
+              onClick={reloadPasskeys}
               className="text-blue-600 hover:text-blue-800 underline font-medium"
             >
               Try again

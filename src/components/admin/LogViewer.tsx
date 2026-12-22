@@ -31,7 +31,7 @@ interface LogResponse {
 
 export default function LogViewer() {
   const [logs, setLogs] = useState<LogRecord[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [filters, setFilters] = useState<LogFilters>({
@@ -41,9 +41,6 @@ export default function LogViewer() {
 
   // Load logs - wrapped in useCallback to satisfy exhaustive-deps
   const loadLogs = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-
     try {
       const params = new URLSearchParams({
         logType: filters.logType,
@@ -87,8 +84,23 @@ export default function LogViewer() {
 
   // Load data on mount and filter changes
   useEffect(() => {
-    loadLogs()
+    const load = async () => {
+      await loadLogs()
+    }
+    load()
   }, [loadLogs])
+
+  const handleFilterChange = (changes: Partial<LogFilters>) => {
+    setFilters(prev => ({ ...prev, ...changes }))
+    setLoading(true)
+    setError(null)
+  }
+
+  const handleRefresh = () => {
+    setLoading(true)
+    setError(null)
+    loadLogs()
+  }
 
   // Get human-readable log type name
   const getLogTypeName = (logType: LogType) => {
@@ -194,7 +206,7 @@ export default function LogViewer() {
           {getLogTypeName(filters.logType)}
         </h2>
         <button
-          onClick={loadLogs}
+          onClick={handleRefresh}
           disabled={loading}
           className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
         >
@@ -212,7 +224,7 @@ export default function LogViewer() {
             <select
               value={filters.logType}
               onChange={(e) => {
-                setFilters(prev => ({ ...prev, logType: e.target.value as LogType }))
+                handleFilterChange({ logType: e.target.value as LogType })
                 setSearchTerm('') // Clear search when switching log types
               }}
               className="w-full px-3 py-2 border border-gray-300 rounded-md"
@@ -229,7 +241,7 @@ export default function LogViewer() {
             <label className="block text-sm font-medium text-gray-700 mb-1">Limit</label>
             <select
               value={filters.limit}
-              onChange={(e) => setFilters(prev => ({ ...prev, limit: parseInt(e.target.value) }))}
+              onChange={(e) => handleFilterChange({ limit: parseInt(e.target.value) })}
               className="w-full px-3 py-2 border border-gray-300 rounded-md"
             >
               <option value={50}>50 entries</option>

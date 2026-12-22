@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import Link from 'next/link'
 import BreadcrumbNav from '@/components/BreadcrumbNav'
 import SeasonSelector from '@/components/SeasonSelector'
@@ -40,14 +40,7 @@ export default function DiscountEligibilityReportPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    fetchReport(selectedSeasonId)
-  }, [selectedSeasonId])
-
-  const fetchReport = async (seasonId?: string) => {
-    setLoading(true)
-    setError(null)
-
+  const fetchReport = useCallback(async (seasonId?: string) => {
     try {
       const url = seasonId
         ? `/api/admin/reports/discount-eligibility?seasonId=${seasonId}`
@@ -69,6 +62,21 @@ export default function DiscountEligibilityReportPage() {
     } finally {
       setLoading(false)
     }
+  }, [])
+
+  // The API picks the default season on the first load and returns it as selectedSeasonId
+  useEffect(() => {
+    const loadInitialData = async () => {
+      await fetchReport()
+    }
+    loadInitialData()
+  }, [fetchReport])
+
+  const handleSeasonSelect = (seasonId: string) => {
+    setSelectedSeasonId(seasonId)
+    setLoading(true)
+    setError(null)
+    fetchReport(seasonId)
   }
 
   const seasonSummaries = useMemo(
@@ -106,7 +114,7 @@ export default function DiscountEligibilityReportPage() {
               <SeasonSelector
                 seasons={seasonSummaries}
                 selectedSeasonId={selectedSeasonId}
-                onSelect={setSelectedSeasonId}
+                onSelect={handleSeasonSelect}
               />
             )}
           </div>

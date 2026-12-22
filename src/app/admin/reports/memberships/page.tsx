@@ -65,7 +65,6 @@ export default function MembershipReportsPage() {
 
   const fetchMembershipTypes = useCallback(async () => {
     try {
-      setError(null)
       const response = await fetch('/api/admin/reports/memberships')
       
       if (!response.ok) {
@@ -80,6 +79,7 @@ export default function MembershipReportsPage() {
         return
       }
       
+      setError(null)
       setMembershipTypes(data || [])
       if (data && data.length > 0) {
         // Check if there's a membershipId in the URL query params
@@ -97,11 +97,13 @@ export default function MembershipReportsPage() {
   }, [searchParams])
 
   useEffect(() => {
-    fetchMembershipTypes()
+    const loadMembershipTypes = async () => {
+      await fetchMembershipTypes()
+    }
+    loadMembershipTypes()
   }, [fetchMembershipTypes])
 
   const fetchReminderCount = useCallback(async () => {
-    setReminderCountLoading(true)
     try {
       const response = await fetch('/api/admin/membership-reminders/count')
       const data = await response.json()
@@ -115,53 +117,69 @@ export default function MembershipReportsPage() {
   }, [])
 
   useEffect(() => {
-    fetchReminderCount()
+    const loadReminderCount = async () => {
+      await fetchReminderCount()
+    }
+    loadReminderCount()
   }, [fetchReminderCount])
 
-  const fetchMembershipData = async (membershipId: string) => {
-    setLoading(true)
-    setError(null)
-    try {
-      // Use the API route with admin privileges to access the secured view
-      const response = await fetch(`/api/admin/reports/memberships?membershipId=${membershipId}`)
+  useEffect(() => {
+    const fetchMembershipData = async (membershipId: string) => {
+      try {
+        // Use the API route with admin privileges to access the secured view
+        const response = await fetch(`/api/admin/reports/memberships?membershipId=${membershipId}`)
       
-      if (!response.ok) {
-        throw new Error(`Failed to load membership data: ${response.statusText}`)
-      }
+        if (!response.ok) {
+          throw new Error(`Failed to load membership data: ${response.statusText}`)
+        }
       
-      const result = await response.json()
-      const membershipData = result.data
+        const result = await response.json()
+        const membershipData = result.data
 
-      // Process the data - much simpler now since the view handles all the logic
-      const membersList: MemberData[] = membershipData?.map((item: MembershipAnalyticsRow) => ({
-        user_id: item.user_id || '',
-        member_id: item.member_id?.toString() || 'N/A',
-        first_name: item.first_name,
-        last_name: item.last_name,
-        full_name: `${item.first_name || ''} ${item.last_name || ''}`.trim() || 'N/A',
-        email: item.email || 'N/A',
-        member_since: item.onboarding_completed_at || 'N/A',
-        expiration_date: item.valid_until,
-        days_to_expiration: item.days_to_expiration,
-        is_lgbtq: item.is_lgbtq,
-        is_goalie: item.is_goalie || false,
-        lgbtq_status: item.lgbtq_status,
-        expiration_status: item.expiration_status
-      })) || []
+        // Process the data - much simpler now since the view handles all the logic
+        const membersList: MemberData[] = membershipData?.map((item: MembershipAnalyticsRow) => ({
+          user_id: item.user_id || '',
+          member_id: item.member_id?.toString() || 'N/A',
+          first_name: item.first_name,
+          last_name: item.last_name,
+          full_name: `${item.first_name || ''} ${item.last_name || ''}`.trim() || 'N/A',
+          email: item.email || 'N/A',
+          member_since: item.onboarding_completed_at || 'N/A',
+          expiration_date: item.valid_until,
+          days_to_expiration: item.days_to_expiration,
+          is_lgbtq: item.is_lgbtq,
+          is_goalie: item.is_goalie || false,
+          lgbtq_status: item.lgbtq_status,
+          expiration_status: item.expiration_status
+        })) || []
 
-      setMembers(membersList)
+        setMembers(membersList)
 
-      // Get stats from the first record (they're all the same for a membership type)
-      if (membershipData && membershipData.length > 0) {
-        const firstRecord = membershipData[0]
-        setStats({
-          total_members: firstRecord.total_members,
-          lgbtq_count: firstRecord.lgbtq_count,
-          lgbtq_percent: firstRecord.lgbtq_percent,
-          prefer_not_to_say_count: firstRecord.prefer_not_to_say_count,
-          goalie_count: firstRecord.goalie_count
-        })
-      } else {
+        // Get stats from the first record (they're all the same for a membership type)
+        if (membershipData && membershipData.length > 0) {
+          const firstRecord = membershipData[0]
+          setStats({
+            total_members: firstRecord.total_members,
+            lgbtq_count: firstRecord.lgbtq_count,
+            lgbtq_percent: firstRecord.lgbtq_percent,
+            prefer_not_to_say_count: firstRecord.prefer_not_to_say_count,
+            goalie_count: firstRecord.goalie_count
+          })
+        } else {
+          setStats({
+            total_members: 0,
+            lgbtq_count: 0,
+            lgbtq_percent: 0,
+            prefer_not_to_say_count: 0,
+            goalie_count: 0
+          })
+        }
+
+      } catch (error) {
+        logger.logAdminAction('fetch-membership-data', 'Error fetching membership data', { membershipId, error: error instanceof Error ? error.message : String(error) }, undefined, 'error')
+        setError(`Failed to load membership data: ${error instanceof Error ? error.message : 'Unknown error'}`)
+        // Set empty data on error
+        setMembers([])
         setStats({
           total_members: 0,
           lgbtq_count: 0,
@@ -169,30 +187,24 @@ export default function MembershipReportsPage() {
           prefer_not_to_say_count: 0,
           goalie_count: 0
         })
+      } finally {
+        setLoading(false)
       }
-
-    } catch (error) {
-      logger.logAdminAction('fetch-membership-data', 'Error fetching membership data', { membershipId, error: error instanceof Error ? error.message : String(error) }, undefined, 'error')
-      setError(`Failed to load membership data: ${error instanceof Error ? error.message : 'Unknown error'}`)
-      // Set empty data on error
-      setMembers([])
-      setStats({
-        total_members: 0,
-        lgbtq_count: 0,
-        lgbtq_percent: 0,
-        prefer_not_to_say_count: 0,
-        goalie_count: 0
-      })
-    } finally {
-      setLoading(false)
     }
-  }
 
-  useEffect(() => {
     if (selectedMembership && selectedMembership.trim() !== '') {
       fetchMembershipData(selectedMembership)
     }
   }, [selectedMembership])
+
+  const handleMembershipSelect = (membershipId: string) => {
+    // Re-selecting the active membership refetches nothing, so don't start loading for it
+    if (membershipId === selectedMembership) return
+
+    setSelectedMembership(membershipId)
+    setLoading(true)
+    setError(null)
+  }
 
   const visibleMembers = members.filter(member =>
     membershipStatusFilter === 'expired'
@@ -276,6 +288,7 @@ export default function MembershipReportsPage() {
         message: data.message ?? data.error ?? 'Unknown error occurred',
         results: data.results
       })
+      setReminderCountLoading(true)
       fetchReminderCount()
     } catch (error) {
       setReminderResult({
@@ -386,7 +399,7 @@ export default function MembershipReportsPage() {
             {membershipTypes.map((type) => (
               <button
                 key={type.id}
-                onClick={() => setSelectedMembership(type.id)}
+                onClick={() => handleMembershipSelect(type.id)}
                 className={`p-6 rounded-lg border-2 transition-all duration-200 text-left hover:shadow-md ${
                   selectedMembership === type.id
                     ? 'border-indigo-500 bg-indigo-50 shadow-md'

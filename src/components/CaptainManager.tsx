@@ -36,8 +36,6 @@ export default function CaptainManager({
 
   const fetchCaptains = useCallback(async () => {
     try {
-      setLoading(true)
-      setError(null)
       const response = await fetch(`/api/admin/registrations/${registrationId}/captains`)
       if (!response.ok) throw new Error('Failed to fetch captains')
       const data = await response.json()
@@ -51,7 +49,10 @@ export default function CaptainManager({
   }, [registrationId])
 
   useEffect(() => {
-    fetchCaptains()
+    const loadInitialData = async () => {
+      await fetchCaptains()
+    }
+    loadInitialData()
   }, [fetchCaptains])
 
   const handleUserSelect = (userId: string, userName: string) => {
@@ -81,6 +82,7 @@ export default function CaptainManager({
         throw new Error(data.error || 'Failed to add captain')
       }
 
+      setLoading(true)
       await fetchCaptains()
       setConfirmDialogOpen(false)
       setSelectedUser(null)
@@ -123,6 +125,7 @@ export default function CaptainManager({
         throw new Error(data.error || 'Failed to remove captain')
       }
 
+      setLoading(true)
       await fetchCaptains()
       setRemoveDialogOpen(false)
       setCaptainToRemove(null)

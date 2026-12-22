@@ -123,7 +123,7 @@ const dateRanges = [
 export default function ReportsPage() {
   const [selectedRange, setSelectedRange] = useState('7d')
   const [reportData, setReportData] = useState<ReportData | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [expandedRegistrations, setExpandedRegistrations] = useState<Set<string>>(new Set())
   const [expandedMemberships, setExpandedMemberships] = useState<Set<string>>(new Set())
   const [expandedDiscountCategories, setExpandedDiscountCategories] = useState<Set<string>>(new Set())
@@ -132,7 +132,6 @@ export default function ReportsPage() {
   const { showError } = useToast()
 
   const fetchReportData = useCallback(async (range: string, offset: number = 0) => {
-    setLoading(true)
     try {
       const response = await fetch(`/api/admin/reports?range=${range}&offset=${offset}&limit=50`)
       if (!response.ok) {
@@ -160,9 +159,25 @@ export default function ReportsPage() {
   }, [showError])
 
   useEffect(() => {
-    fetchReportData(selectedRange)
-    setPagination({ offset: 0, limit: 50, hasMore: false }) // Reset pagination when date range changes
+    const loadReport = async () => {
+      await fetchReportData(selectedRange)
+    }
+    loadReport()
   }, [selectedRange, fetchReportData])
+
+  const handleRangeChange = (range: string) => {
+    // Re-selecting the active range refetches nothing, so don't start loading for it
+    if (range === selectedRange) return
+
+    setSelectedRange(range)
+    setLoading(true)
+    setPagination({ offset: 0, limit: 50, hasMore: false }) // Reset pagination when date range changes
+  }
+
+  const handleShowMore = () => {
+    setLoading(true)
+    fetchReportData(selectedRange, pagination.offset + pagination.limit)
+  }
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
@@ -267,7 +282,7 @@ export default function ReportsPage() {
           {dateRanges.map((range) => (
             <button
               key={range.value}
-              onClick={() => setSelectedRange(range.value)}
+              onClick={() => handleRangeChange(range.value)}
               className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
                 selectedRange === range.value
                   ? 'bg-blue-600 text-white'
@@ -811,7 +826,7 @@ export default function ReportsPage() {
               {pagination.hasMore && (
                 <div className="px-6 py-4 border-t border-gray-200">
                   <button
-                    onClick={() => fetchReportData(selectedRange, pagination.offset + pagination.limit)}
+                    onClick={handleShowMore}
                     className="w-full px-4 py-2 text-sm font-medium text-blue-600 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
                   >
                     Show More
