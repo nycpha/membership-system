@@ -55,7 +55,7 @@ npm view @eslint/eslintrc@latest dependencies.js-yaml
 **Compatibility note:**
 - Node engines for `glob@14` / `minimatch@11` are `18 || 20 || >=22`; this app requires `node@24.x`.
 - Both packages ship CJS + ESM dual exports (`type: module` with a `require` condition). `@sentry/bundler-plugin-core` calls `glob.glob(patterns, { absolute, nodir, ... })` from both its CJS and ESM builds — the same API surface as glob 13.
-- Override is scoped to `@sentry/bundler-plugin-core` only so Jest keeps `glob@7` and ESLint keeps `minimatch@3` (global overrides of those majors would break those consumers).
+- Override is scoped to `@sentry/bundler-plugin-core` only so ESLint keeps `minimatch@3` (a global override of that major would break it). Jest's copies of `glob` have their own scoped overrides; see the next section.
 
 **Not covered here:**
 - `minimatch@9.0.9` under `@typescript-eslint/typescript-estree` (dev/lint tooling) remains in the advisory range for minimatch; it is not the copy Dependabot alert #188 flagged (that was the runtime `10.2.5` under Sentry's glob). Left alone in this change.
@@ -72,6 +72,45 @@ npm ls glob minimatch
 - [ ] `@sentry/bundler-plugin-core` depends on `glob@^14.0.6`, **or** `@sentry/nextjs` no longer pulls `@sentry/bundler-plugin-core` and its replacement depends on patched `glob`
 - [ ] Remove the `@sentry/bundler-plugin-core` entry from `overrides` in package.json
 - [ ] Run `npm install` and verify `npm audit --omit=dev` still shows 0 findings for `glob` / `minimatch`
+
+---
+
+### `glob` / `minimatch` under Jest 30 — Dependabot alert #216
+
+**Packages:** `glob` (alert #216, GHSA-c6wh-w8c3-cv3g: an absolute `ignore` pattern is skipped when the `root`/`cwd` path contains braces), plus `minimatch` (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4), which `npm audit` flags in the same chain
+**Affected versions:** `glob <= 14.0.5` (patched in `14.0.6`); `minimatch 7.0.0 – 11.0.7` (patched in `11.0.8`)
+**Introduced via (development only, test tooling):**
+- `jest` → `@jest/core` → `@jest/reporters`, `jest-config`, `jest-runtime` → `glob@^13.0.6`
+- `ts-jest` → `@jest/transform` → `babel-plugin-istanbul@8` → `test-exclude@7` → `glob@^10.4.1` and `minimatch@^10.2.2`
+
+**Why overrides (not a parent bump):** Jest 29 depended on `glob@7`, for which no patched release exists, so Jest was upgraded to 30. Jest 30.5.2, the latest release, still pins `glob@^13`, and `test-exclude@7.0.2` (also the latest) pins `glob@^10` and `minimatch@^10`. Nothing upstream reaches the patched versions yet.
+
+**Overrides added:**
+```json
+"@jest/reporters": { "glob": "^14.0.6" },
+"jest-config": { "glob": "^14.0.6" },
+"jest-runtime": { "glob": "^14.0.6" },
+"test-exclude": { "glob": "^14.0.6", "minimatch": "^11.0.8" }
+```
+
+**Compatibility note:**
+- Every consumer uses the named exports, `glob.sync(...)` / `await glob(...)` and `minimatch(path, pattern, opts)`, which are unchanged from glob 10 to 14 and from minimatch 10 to 11.
+- Verified with `npm test` (all suites) and `npm run test:coverage`, which goes through `test-exclude`, `glob` and `minimatch`.
+
+**Related change in the same upgrade:** `jest-environment-node-single-context` (latest release targets Jest 29) was replaced by `jest.single-context-environment.js`. Jest 30 compiles modules with `vm.compileFunction({ parsingContext })`, which the package did not intercept, so tests silently went back to running in a separate realm (seen as ESLint `RuleTester` failing with "Rule should not modify AST").
+
+#### How to check if they can be removed
+```bash
+npm view @jest/reporters@latest dependencies.glob
+npm view jest-config@latest dependencies.glob
+npm view jest-runtime@latest dependencies.glob
+npm view test-exclude@latest dependencies
+```
+
+#### Acceptance criteria
+- [ ] Jest's packages depend on `glob@^14.0.6` or later, and `test-exclude` (or its replacement in `babel-plugin-istanbul`) on patched `glob` and `minimatch`
+- [ ] Remove the four entries above from `overrides` in package.json
+- [ ] Run `npm install` and verify `npm audit` shows no `glob` or `minimatch` findings
 
 ---
 
@@ -118,3 +157,5 @@ npm ls glob minimatch
 ### Also cleared by `npm update` (no override)
 
 `terser` (#199, now 5.51.4) and `cross-spawn` (#198, now 7.1.2) were fixed by a plain lockfile update within their existing semver ranges.
+
+`semver` (GHSA-rfgr-cjwv-66j6, ReDoS in range parsing, flagged by `npm audit` before Dependabot opened an alert) was fixed the same way: `6.3.1` → `6.3.2` (Babel, `eslint-plugin-import`, `eslint-plugin-react`) and `7.8.5` → `7.8.6`, via `npm update semver`.
