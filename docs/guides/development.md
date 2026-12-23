@@ -170,18 +170,23 @@ ALTER TABLE table_name ENABLE ROW LEVEL SECURITY;
 -- Create policies with descriptive names. Always write auth.uid() (and auth.role(),
 -- current_setting()) as (SELECT auth.uid()): a bare call can be re-evaluated for every
 -- row, and the Supabase advisor flags it as auth_rls_initplan.
-CREATE POLICY "Users can read their own data" ON table_name
-  FOR SELECT USING ((SELECT auth.uid()) = user_id);
-
-CREATE POLICY "Admins can manage all data" ON table_name
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM users 
+-- One policy per command: merge "own rows" and "admin" with OR. A separate FOR ALL admin
+-- policy would overlap this one (advisor lint multiple_permissive_policies).
+CREATE POLICY "Users can view own rows, admins all" ON table_name
+  FOR SELECT USING (
+    (SELECT auth.uid()) = user_id
+    OR EXISTS (
+      SELECT 1 FROM users
       WHERE users.id = (SELECT auth.uid())
       AND users.is_admin = true
     )
   );
 ```
+
+Add INSERT, UPDATE or DELETE policies only if a signed-in client writes the table; server
+code uses the service role, which bypasses RLS. `npm run schema:verify` fails on
+overlapping policies and bare auth calls. See AGENTS.md, "One permissive policy per table,
+command and role".
 
 ### Common Migration Patterns
 
