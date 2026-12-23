@@ -112,7 +112,8 @@ END $$;
 RESET ROLE;
 
 -- No own-row INSERT/UPDATE policy may remain on these tables: every remaining
--- INSERT/UPDATE/ALL policy must be an admin (or service-role) policy.
+-- INSERT/UPDATE/ALL policy must be admin-only. Mentioning is_admin is not enough, since a
+-- merged policy can read "own row OR admin": it must not compare user_id either.
 DO $$
 DECLARE bad text;
 BEGIN
@@ -121,8 +122,8 @@ BEGIN
    WHERE schemaname = 'public'
      AND tablename IN ('users', 'user_memberships', 'user_registrations', 'payments', 'waitlists', 'user_alternate_registrations')
      AND cmd IN ('INSERT', 'UPDATE', 'ALL')
-     AND NOT (coalesce(qual, '') || coalesce(with_check, '') ~* '(is_admin|service_role)')
-     AND NOT (tablename = 'users' AND policyname = 'Users can update their own profile');
+     AND (concat_ws(' ', qual, with_check) !~* 'is_admin' OR concat_ws(' ', qual, with_check) ~* 'user_id')
+     AND NOT (tablename = 'users' AND policyname = 'Users can update own profile, admins any');
   IF bad IS NOT NULL THEN
     RAISE EXCEPTION 'member write policies remain: %', bad;
   END IF;

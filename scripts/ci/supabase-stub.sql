@@ -16,6 +16,8 @@ BEGIN
         END IF;
     END LOOP;
 END $$;
+-- As on Supabase. No policy grants service_role access; it relies on this.
+ALTER ROLE service_role BYPASSRLS;
 
 CREATE SCHEMA IF NOT EXISTS extensions;
 CREATE SCHEMA IF NOT EXISTS auth;
