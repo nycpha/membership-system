@@ -48,7 +48,7 @@ export default function AccountingCodeInput({
   const [accounts, setAccounts] = useState<XeroAccount[]>([])
   const [filteredAccounts, setFilteredAccounts] = useState<XeroAccount[]>([])
   const [isOpen, setIsOpen] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
   const [validationError, setValidationError] = useState<string | null>(null)
   const [typeWarning, setTypeWarning] = useState<string | null>(null)
   const [highlightedIndex, setHighlightedIndex] = useState(0)
@@ -86,77 +86,68 @@ export default function AccountingCodeInput({
     }
   }, [highlightedIndex, isOpen])
 
-  const fetchAccounts = useCallback(async () => {
-    setIsLoading(true)
-    try {
-      // Fetch ALL accounts (no type filtering)
-      const response = await fetch('/api/xero/accounts')
-      if (response.ok) {
-        const data = await response.json()
-        setAccounts(data.accounts || [])
-        setFrequentlyUsedByType(data.frequentlyUsedByType || {})
-        // Initial display shows suggested type first if specified
-        if (suggestedAccountType) {
-          const suggested = (data.accounts || []).filter((a: XeroAccount) => a.type === suggestedAccountType)
-          const others = (data.accounts || []).filter((a: XeroAccount) => a.type !== suggestedAccountType)
-          setFilteredAccounts([...suggested, ...others])
-        } else {
-          setFilteredAccounts(data.accounts || [])
-        }
-      }
-    } catch (error) {
-      logger.error('admin-action', 'fetch-accounting-codes-error', 'Failed to fetch accounts', { error: error instanceof Error ? error.message : String(error) })
-    } finally {
-      setIsLoading(false)
-    }
-  }, [suggestedAccountType])
-
-  const validateAccountCode = useCallback(async (code: string) => {
-    if (!code) {
-      setValidationError(null)
-      setTypeWarning(null)
-      return
-    }
-
-    try {
-      const response = await fetch(`/api/xero/validate-account-code?code=${encodeURIComponent(code)}`)
-      if (response.ok) {
-        const data = await response.json()
-        if (!data.valid) {
-          setValidationError(data.error || 'Invalid accounting code')
-          setTypeWarning(null)
-        } else {
-          setValidationError(null)
-
-          // Check if account type matches suggested type
-          if (suggestedAccountType && data.account && data.account.type !== suggestedAccountType) {
-            const typeLabel = suggestedAccountType === 'REVENUE' ? 'revenue' :
-                             suggestedAccountType === 'EXPENSE' ? 'expense' :
-                             suggestedAccountType === 'BANK' ? 'bank' : suggestedAccountType.toLowerCase()
-            setTypeWarning(`This is a ${data.account.type} account. ${typeLabel.toUpperCase()} is typically used for this field.`)
-          } else {
-            setTypeWarning(null)
-          }
-        }
-      }
-    } catch (error) {
-      logger.error('admin-action', 'validate-accounting-code-error', 'Accounting code validation error', { code, error: error instanceof Error ? error.message : String(error) })
-    }
-  }, [suggestedAccountType])
-
   // Fetch accounts on mount
   useEffect(() => {
+    const fetchAccounts = async () => {
+      try {
+        // Fetch ALL accounts (no type filtering)
+        const response = await fetch('/api/xero/accounts')
+        if (response.ok) {
+          const data = await response.json()
+          setAccounts(data.accounts || [])
+          setFrequentlyUsedByType(data.frequentlyUsedByType || {})
+          // Initial display shows suggested type first if specified
+          if (suggestedAccountType) {
+            const suggested = (data.accounts || []).filter((a: XeroAccount) => a.type === suggestedAccountType)
+            const others = (data.accounts || []).filter((a: XeroAccount) => a.type !== suggestedAccountType)
+            setFilteredAccounts([...suggested, ...others])
+          } else {
+            setFilteredAccounts(data.accounts || [])
+          }
+        }
+      } catch (error) {
+        logger.error('admin-action', 'fetch-accounting-codes-error', 'Failed to fetch accounts', { error: error instanceof Error ? error.message : String(error) })
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
     fetchAccounts()
-  }, [fetchAccounts])
+  }, [suggestedAccountType])
 
   // Validate on value change
   useEffect(() => {
-    if (value) {
-      validateAccountCode(value)
-    } else {
-      setValidationError(null)
+    if (!value) return
+
+    const validateAccountCode = async (code: string) => {
+      try {
+        const response = await fetch(`/api/xero/validate-account-code?code=${encodeURIComponent(code)}`)
+        if (response.ok) {
+          const data = await response.json()
+          if (!data.valid) {
+            setValidationError(data.error || 'Invalid accounting code')
+            setTypeWarning(null)
+          } else {
+            setValidationError(null)
+
+            // Check if account type matches suggested type
+            if (suggestedAccountType && data.account && data.account.type !== suggestedAccountType) {
+              const typeLabel = suggestedAccountType === 'REVENUE' ? 'revenue' :
+                               suggestedAccountType === 'EXPENSE' ? 'expense' :
+                               suggestedAccountType === 'BANK' ? 'bank' : suggestedAccountType.toLowerCase()
+              setTypeWarning(`This is a ${data.account.type} account. ${typeLabel.toUpperCase()} is typically used for this field.`)
+            } else {
+              setTypeWarning(null)
+            }
+          }
+        }
+      } catch (error) {
+        logger.error('admin-action', 'validate-accounting-code-error', 'Accounting code validation error', { code, error: error instanceof Error ? error.message : String(error) })
+      }
     }
-  }, [value, validateAccountCode])
+
+    validateAccountCode(value)
+  }, [value, suggestedAccountType])
 
   // Debounced search function
   const debouncedSearch = useCallback(
@@ -198,6 +189,7 @@ export default function AccountingCodeInput({
     const newValue = e.target.value
     setSearchTerm(newValue)
     onChange(newValue)
+    if (!newValue) setValidationError(null)
     debouncedSearch(newValue)
     setIsOpen(true)
   }
@@ -269,7 +261,8 @@ export default function AccountingCodeInput({
     }
   }
 
-  const displayError = error || validationError
+  // An empty value has nothing to validate, so ignore the result for the previous value
+  const displayError = error || (value ? validationError : null)
 
   return (
     <div className={`relative ${className}`}>

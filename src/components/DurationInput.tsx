@@ -44,9 +44,11 @@ export default function DurationInput({
   const [error, setError] = useState<string | null>(null)
 
   // Update local value when prop changes
-  useEffect(() => {
+  const [prevValue, setPrevValue] = useState(value)
+  if (value !== prevValue) {
+    setPrevValue(value)
     setLocalValue(value)
-  }, [value])
+  }
 
   // Clear error message after 3 seconds
   useEffect(() => {

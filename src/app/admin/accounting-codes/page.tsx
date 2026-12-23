@@ -73,7 +73,7 @@ export default function AccountingCodesPage() {
   const [memberships, setMemberships] = useState<Membership[]>([])
   const [membershipInputs, setMembershipInputs] = useState<Record<string, string>>({})
   const [originalMembershipInputs, setOriginalMembershipInputs] = useState<Record<string, string>>({})
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [updating, setUpdating] = useState(false)
   const { showError, showSuccess, showWarning } = useToast()
 
@@ -114,7 +114,6 @@ export default function AccountingCodesPage() {
   }, [showError])
 
   const fetchDiscountCategories = useCallback(async () => {
-    setLoading(true)
     try {
       const response = await fetch('/api/admin/discount-categories')
       if (response.ok) {
@@ -168,9 +167,10 @@ export default function AccountingCodesPage() {
 
   // Fetch system codes, discount categories and memberships on component mount
   useEffect(() => {
-    fetchSystemCodes()
-    fetchDiscountCategories()
-    fetchMemberships()
+    const loadInitialData = async () => {
+      await Promise.all([fetchSystemCodes(), fetchDiscountCategories(), fetchMemberships()])
+    }
+    loadInitialData()
   }, [fetchSystemCodes, fetchDiscountCategories, fetchMemberships])
 
   const handleInputChange = (key: keyof AccountingCodes, value: string) => {

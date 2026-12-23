@@ -359,7 +359,10 @@ export default function AccountingIntegrationPage() {
   }, [selectedTimeWindow, router])
 
   useEffect(() => {
-    fetchXeroStatus()
+    const loadInitialData = async () => {
+      await fetchXeroStatus()
+    }
+    loadInitialData()
   }, [fetchXeroStatus])
 
   const loadMoreSyncLogs = async () => {
@@ -397,6 +400,9 @@ export default function AccountingIntegrationPage() {
   }
 
   const handleTimeWindowChange = (timeWindow: '24h' | '7d' | '30d') => {
+    // Re-selecting the active window refetches nothing, so don't start loading for it
+    if (timeWindow === selectedTimeWindow) return
+
     setSelectedTimeWindow(timeWindow)
     setDisplayedSyncLogs([])
     setExpandedSyncLogs(new Set())

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { getLgbtqStatusLabel, getLgbtqStatusStyles, getGoalieStatusLabel, getGoalieStatusStyles } from '@/lib/user-attributes'
@@ -124,16 +124,8 @@ export default function CaptainRosterPage() {
   const [selectedWaitlistEntry, setSelectedWaitlistEntry] = useState<WaitlistData | null>(null)
   const [showWaitlistSelectionModal, setShowWaitlistSelectionModal] = useState(false)
 
-  useEffect(() => {
-    if (registrationId) {
-      fetchRosterData(registrationId)
-    }
-  }, [registrationId])
-
-  const fetchRosterData = async (id: string) => {
+  const fetchRosterData = useCallback(async (id: string) => {
     try {
-      setLoading(true)
-      setError(null)
       const response = await fetch(`/api/user/captain/${id}/roster`)
 
       if (!response.ok) {
@@ -160,6 +152,19 @@ export default function CaptainRosterPage() {
     } finally {
       setLoading(false)
     }
+  }, [])
+
+  useEffect(() => {
+    const loadInitialData = async () => {
+      if (registrationId) await fetchRosterData(registrationId)
+    }
+    loadInitialData()
+  }, [registrationId, fetchRosterData])
+
+  const refreshRosterData = () => {
+    setLoading(true)
+    setError(null)
+    fetchRosterData(registrationId)
   }
 
   const formatCurrency = (amount: number) => `$${(amount / 100).toFixed(2)}`
@@ -791,7 +796,7 @@ export default function CaptainRosterPage() {
                                   the waitlist for <strong>{waitlist.category_name}</strong>? They will be notified by email.
                                 </p>
                               }
-                              onRemoved={() => fetchRosterData(registrationId)}
+                              onRemoved={refreshRosterData}
                             />
                           </div>
                         </td>
@@ -969,7 +974,7 @@ export default function CaptainRosterPage() {
           onSuccess={() => {
             setShowWaitlistSelectionModal(false)
             setSelectedWaitlistEntry(null)
-            fetchRosterData(registrationId)
+            refreshRosterData()
           }}
           onCancel={() => {
             setShowWaitlistSelectionModal(false)

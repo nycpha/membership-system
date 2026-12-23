@@ -86,30 +86,35 @@ export default function CaptainDashboardPage() {
     setEmailRecipients([])
   }
 
+
   useEffect(() => {
+    const fetchRegistrations = async (includePast: boolean) => {
+      try {
+        const response = await fetch(`/api/user/captain/registrations?includePast=${includePast}`)
+
+        if (!response.ok) {
+          if (response.status === 401) {
+            throw new Error('You must be logged in to view this page')
+          }
+          throw new Error('Failed to fetch your teams')
+        }
+
+        const result = await response.json()
+        setRegistrations(result.data || [])
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'An error occurred')
+      } finally {
+        setLoading(false)
+      }
+    }
+
     fetchRegistrations(showPastTeams)
   }, [showPastTeams])
 
-  const fetchRegistrations = async (includePast: boolean) => {
-    try {
-      setLoading(true)
-      setError(null)
-      const response = await fetch(`/api/user/captain/registrations?includePast=${includePast}`)
-
-      if (!response.ok) {
-        if (response.status === 401) {
-          throw new Error('You must be logged in to view this page')
-        }
-        throw new Error('Failed to fetch your teams')
-      }
-
-      const result = await response.json()
-      setRegistrations(result.data || [])
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred')
-    } finally {
-      setLoading(false)
-    }
+  const handleShowPastTeamsChange = (checked: boolean) => {
+    setShowPastTeams(checked)
+    setLoading(true)
+    setError(null)
   }
 
   const getRegistrationTypeColor = (type: string) => {
@@ -161,7 +166,7 @@ export default function CaptainDashboardPage() {
             <input
               type="checkbox"
               checked={showPastTeams}
-              onChange={(e) => setShowPastTeams(e.target.checked)}
+              onChange={(e) => handleShowPastTeamsChange(e.target.checked)}
               className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
             />
             <span className="ml-2 text-sm text-gray-700">Show past teams</span>

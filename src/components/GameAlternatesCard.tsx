@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState } from 'react'
 import { formatDate, formatTime, convertToNYTimezone, convertFromUTCToNYDateTimeLocal } from '@/lib/date-utils'
 
 import { AlternatesAccessResult } from '@/lib/utils/alternates-access'
@@ -239,7 +239,7 @@ export default function GameAlternatesCard({
     }
   }
 
-  const fetchAlternates = useCallback(async () => {
+  const fetchAlternates = async () => {
     try {
       setLoading(true)
       setError('')
@@ -258,14 +258,15 @@ export default function GameAlternatesCard({
     } finally {
       setLoading(false)
     }
-  }, [game.id])
+  }
 
   // Fetch alternates when expanded
-  useEffect(() => {
-    if (isExpanded && alternates.length === 0) {
+  const handleToggleExpanded = () => {
+    if (!isExpanded && alternates.length === 0) {
       fetchAlternates()
     }
-  }, [isExpanded, alternates.length, fetchAlternates])
+    setIsExpanded(!isExpanded)
+  }
 
   const handleAlternateToggle = (alternateId: string) => {
     setSelectedAlternates(prev => {
@@ -374,7 +375,7 @@ export default function GameAlternatesCard({
       {/* Card Header - Clickable to expand/collapse */}
       <div 
         className="p-4 cursor-pointer hover:bg-gray-50"
-        onClick={() => setIsExpanded(!isExpanded)}
+        onClick={handleToggleExpanded}
       >
         <div className="flex items-center justify-between">
           <div className="flex-1 min-w-0">

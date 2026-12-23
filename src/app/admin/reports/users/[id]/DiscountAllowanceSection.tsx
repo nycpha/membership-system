@@ -88,7 +88,10 @@ export default function DiscountAllowanceSection({
   }, [userId, showError])
 
   useEffect(() => {
-    fetchAllowances()
+    const loadInitialData = async () => {
+      await fetchAllowances()
+    }
+    loadInitialData()
   }, [fetchAllowances])
 
   const openAddModal = () => {

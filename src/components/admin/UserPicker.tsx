@@ -39,7 +39,7 @@ export default function UserPicker({
   const [users, setUsers] = useState<User[]>([])
   const [filteredUsers, setFilteredUsers] = useState<User[]>([])
   const [isOpen, setIsOpen] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [highlightedIndex, setHighlightedIndex] = useState(0)
 
@@ -50,6 +50,20 @@ export default function UserPicker({
 
   // Fetch users on mount
   useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const response = await fetch('/api/admin/users?limit=1000')
+        if (response.ok) {
+          const data = await response.json()
+          setUsers(data.users || [])
+        }
+      } catch (error) {
+        logger.error('admin-action', 'fetch-users-error', 'Failed to fetch users', { error: error instanceof Error ? error.message : String(error) })
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
     fetchUsers()
   }, [])
 
@@ -78,21 +92,6 @@ export default function UserPicker({
       }
     }
   }, [highlightedIndex, isOpen])
-
-  const fetchUsers = async () => {
-    setIsLoading(true)
-    try {
-      const response = await fetch('/api/admin/users?limit=1000')
-      if (response.ok) {
-        const data = await response.json()
-        setUsers(data.users || [])
-      }
-    } catch (error) {
-      logger.error('admin-action', 'fetch-users-error', 'Failed to fetch users', { error: error instanceof Error ? error.message : String(error) })
-    } finally {
-      setIsLoading(false)
-    }
-  }
 
   // Debounced search function
   const debouncedSearch = useCallback(

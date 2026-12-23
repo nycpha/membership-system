@@ -152,19 +152,25 @@ export default function RefundModal({
     }
   }
 
-  // Reset to proportional if user was on discount_code but payment can't take a discount code
-  useEffect(() => {
-    if (paymentContext && !paymentContext.discountContextRegistrationId && refundType === 'discount_code') {
-      setRefundType('proportional')
-    }
-  }, [paymentContext, refundType])
+  // Drop the current validation as soon as the code or refund type changes. Bumping the sequence
+  // makes any response still in flight stale, and its spinner is cleared here.
+  const resetDiscountValidation = () => {
+    validationSeqRef.current++
+    setDiscountValidation(null)
+    setIsValidatingDiscount(false)
+  }
+
+  const handleRefundTypeChange = (type: RefundType) => {
+    setRefundType(type)
+    resetDiscountValidation()
+  }
 
   const openModal = () => {
     setIsOpen(true)
     setRefundType('proportional')
     setRefundAmount(availableAmount === 0 ? '0.00' : '')
     setDiscountCode('')
-    setDiscountValidation(null)
+    resetDiscountValidation()
     setReason('')
     setError('')
     setSuccess('')
@@ -196,7 +202,7 @@ export default function RefundModal({
     setRefundType('proportional')
     setRefundAmount('')
     setDiscountCode('')
-    setDiscountValidation(null)
+    resetDiscountValidation()
     setReason('')
     setError('')
     setSuccess('')
@@ -254,19 +260,13 @@ export default function RefundModal({
   // Debounced discount code validation
   useEffect(() => {
     const seq = ++validationSeqRef.current
-    setDiscountValidation(null)
-    // A newer keystroke supersedes any request in flight, whose response will be dropped, so
-    // never leave the spinner stuck from it.
-    setIsValidatingDiscount(false)
-    if (discountCode.trim() && refundType === 'discount_code') {
-      const timeoutId = setTimeout(() => {
-        validateDiscountCode(discountCode, seq)
-      }, 500) // Debounce validation by 500ms
+    if (!discountCode.trim() || refundType !== 'discount_code') return
 
-      return () => clearTimeout(timeoutId)
-    } else {
-      setIsValidatingDiscount(false)
-    }
+    const timeoutId = setTimeout(() => {
+      validateDiscountCode(discountCode, seq)
+    }, 500) // Debounce validation by 500ms
+
+    return () => clearTimeout(timeoutId)
   }, [discountCode, refundType, validateDiscountCode])
 
   const handlePreview = async (e: React.FormEvent) => {
@@ -494,7 +494,7 @@ export default function RefundModal({
                       name="refundType"
                       value="proportional"
                       checked={refundType === 'proportional'}
-                      onChange={(e) => setRefundType(e.target.value as RefundType)}
+                      onChange={(e) => handleRefundTypeChange(e.target.value as RefundType)}
                       className="form-radio h-4 w-4 text-blue-600"
                       disabled={isProcessing}
                     />
@@ -508,7 +508,7 @@ export default function RefundModal({
                         name="refundType"
                         value="discount_code"
                         checked={refundType === 'discount_code'}
-                        onChange={(e) => setRefundType(e.target.value as RefundType)}
+                        onChange={(e) => handleRefundTypeChange(e.target.value as RefundType)}
                         className="form-radio h-4 w-4 text-blue-600"
                         disabled={isProcessing}
                       />
@@ -588,7 +588,12 @@ export default function RefundModal({
                       // The caret is restored after render (see pendingCaretRef).
                       onChange={(e) => {
                         pendingCaretRef.current = { start: e.target.selectionStart, end: e.target.selectionEnd }
-                        setDiscountCode(e.target.value.toUpperCase())
+                        const code = e.target.value.toUpperCase()
+                        // Retyping a letter in another case leaves the code unchanged, so nothing
+                        // would validate it again: keep the current result
+                        if (code === discountCode) return
+                        setDiscountCode(code)
+                        resetDiscountValidation()
                       }}
                       autoComplete="off"
                       className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"

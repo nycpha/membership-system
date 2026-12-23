@@ -68,7 +68,10 @@ export default function PaymentPlanSection({
   }, [userId])
 
   useEffect(() => {
-    fetchPaymentPlans()
+    const loadInitialData = async () => {
+      await fetchPaymentPlans()
+    }
+    loadInitialData()
   }, [fetchPaymentPlans])
 
   const handleToggleEligibility = async () => {

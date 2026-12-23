@@ -56,7 +56,7 @@ interface PaymentPlansTableProps {
 export default function PaymentPlansTable({ initialData }: PaymentPlansTableProps) {
   const [filter, setFilter] = useState<'open' | 'attention' | 'eligible'>('open')
   const [users, setUsers] = useState<User[]>(initialData)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set())
   const [processing, setProcessing] = useState(false)
   const [processingResult, setProcessingResult] = useState<{
@@ -66,7 +66,6 @@ export default function PaymentPlansTable({ initialData }: PaymentPlansTableProp
   } | null>(null)
 
   const fetchData = useCallback(async () => {
-    setLoading(true)
     try {
       const response = await fetch(`/api/admin/payment-plans?filter=${filter}`)
       const data = await response.json()
@@ -81,8 +80,19 @@ export default function PaymentPlansTable({ initialData }: PaymentPlansTableProp
   }, [filter])
 
   useEffect(() => {
-    fetchData()
+    const loadPlans = async () => {
+      await fetchData()
+    }
+    loadPlans()
   }, [fetchData])
+
+  const handleFilterChange = (newFilter: 'open' | 'attention' | 'eligible') => {
+    // Re-selecting the active filter refetches nothing, so don't start loading for it
+    if (newFilter === filter) return
+
+    setFilter(newFilter)
+    setLoading(true)
+  }
 
   const toggleRow = (userId: string) => {
     const newExpanded = new Set(expandedRows)
@@ -108,6 +118,7 @@ export default function PaymentPlansTable({ initialData }: PaymentPlansTableProp
 
       // Refresh the data after processing
       if (data.success) {
+        setLoading(true)
         await fetchData()
       }
     } catch (error) {
@@ -129,7 +140,7 @@ export default function PaymentPlansTable({ initialData }: PaymentPlansTableProp
             <span className="text-sm font-medium text-gray-700">Filter:</span>
             <div className="flex space-x-2">
               <button
-                onClick={() => setFilter('open')}
+                onClick={() => handleFilterChange('open')}
                 className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
                   filter === 'open'
                     ? 'bg-blue-600 text-white'
@@ -139,7 +150,7 @@ export default function PaymentPlansTable({ initialData }: PaymentPlansTableProp
                 Open Plans
               </button>
               <button
-                onClick={() => setFilter('attention')}
+                onClick={() => handleFilterChange('attention')}
                 className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
                   filter === 'attention'
                     ? 'bg-blue-600 text-white'
@@ -149,7 +160,7 @@ export default function PaymentPlansTable({ initialData }: PaymentPlansTableProp
                 Needs Attention
               </button>
               <button
-                onClick={() => setFilter('eligible')}
+                onClick={() => handleFilterChange('eligible')}
                 className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
                   filter === 'eligible'
                     ? 'bg-blue-600 text-white'

@@ -7,15 +7,28 @@ import { useRouter } from 'next/navigation'
 import { useToast } from '@/contexts/ToastContext'
 import Link from 'next/link'
 import { logger } from '@/lib/logging/logger'
+import { useHydrated } from '@/hooks/useHydrated'
 
 export default function VerifyOTPPage() {
-  const [email, setEmail] = useState('')
+  // The form reads sessionStorage when it mounts, which only exists in the browser
+  const hydrated = useHydrated()
+  return hydrated ? <VerifyOTPForm /> : <div className="min-h-screen bg-gray-50" />
+}
+
+function VerifyOTPForm() {
+  // Email and preferred method are stored by the login page
+  const [email] = useState(() => sessionStorage.getItem('otp_email') || '')
   const [otp, setOtp] = useState(['', '', '', '', '', ''])
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [resendLoading, setResendLoading] = useState(false)
-  const [preferredMethod, setPreferredMethod] = useState<'magic' | 'otp'>('otp')
-  const [showOtpInput, setShowOtpInput] = useState(false)
+  const [preferredMethod] = useState<'magic' | 'otp'>(
+    () => email && sessionStorage.getItem('auth_method_preference') === 'magic' ? 'magic' : 'otp'
+  )
+  // Show OTP input immediately if user chose OTP method
+  const [showOtpInput, setShowOtpInput] = useState(
+    () => !!email && sessionStorage.getItem('auth_method_preference') === 'otp'
+  )
   const router = useRouter()
   const supabase = createClient()
   const { showSuccess, showError } = useToast()
@@ -24,29 +37,19 @@ export default function VerifyOTPPage() {
   const otpInputs = useRef<(HTMLInputElement | null)[]>([])
 
   useEffect(() => {
-    // Get email and preferred method from sessionStorage
-    const storedEmail = sessionStorage.getItem('otp_email')
-    const storedMethod = sessionStorage.getItem('auth_method_preference') as 'magic' | 'otp'
-    
-    if (storedEmail) {
-      setEmail(storedEmail)
-      setPreferredMethod(storedMethod || 'otp')
-
-      // Show OTP input immediately if user chose OTP method
-      if (storedMethod === 'otp') {
-        setShowOtpInput(true)
-        // Focus first input after a short delay to ensure DOM is ready
-        setTimeout(() => {
-          if (otpInputs.current[0]) {
-            otpInputs.current[0].focus()
-          }
-        }, 200)
-      }
-    } else {
+    if (!email) {
       // Redirect back to login if no email stored
       router.push('/auth/login')
     }
-  }, [router])
+  }, [email, router])
+
+  // Focus first input after a short delay to ensure DOM is ready
+  const [focusOnMount] = useState(showOtpInput)
+  useEffect(() => {
+    if (!focusOnMount) return
+    const timeoutId = setTimeout(() => otpInputs.current[0]?.focus(), 200)
+    return () => clearTimeout(timeoutId)
+  }, [focusOnMount])
 
   // Handle OTP input changes
   const handleOtpChange = (index: number, value: string) => {

@@ -136,25 +136,23 @@ export default function MembershipPurchase({ membership, userEmail, userMembersh
     return validateAssistanceAmount(requestedPurchaseAmount, selectedPrice)
   }
   
-  // Set default assistance amount when duration changes
-  React.useEffect(() => {
-    if (selectedDuration && selectedPrice && paymentOption === 'assistance') {
-      const defaultAssistance = (selectedPrice / 100 * 0.5).toFixed(2) // 50% of full price
-      setAssistanceAmount(defaultAssistance)
+  const setDefaultAssistanceAmount = (price: number) => {
+    setAssistanceAmount((price / 100 * 0.5).toFixed(2)) // 50% of full price
+  }
+
+  const handleDurationChange = (months: number) => {
+    setSelectedDuration(months)
+    if (paymentOption !== 'assistance') return
+
+    const price = calculatePrice(months)
+    if (price === 0) {
+      // Assistance is hidden for free memberships: let the user choose donation or standard
+      setPaymentOption(null)
+    } else {
+      setDefaultAssistanceAmount(price)
     }
-  }, [selectedDuration, selectedPrice, paymentOption])
-  
-  // Handle payment option for free memberships
-  React.useEffect(() => {
-    if (selectedDuration && selectedPrice === 0) {
-      // For free memberships, reset to null if assistance was selected (now hidden)
-      // Let user choose between donation or standard
-      if (paymentOption === 'assistance') {
-        setPaymentOption(null)
-      }
-    }
-  }, [selectedDuration, selectedPrice, paymentOption])
-  
+  }
+
   // Calculate validity period - start from latest expiration date of current memberships of same type, or September 1, 2025 for new memberships
   const { startDate, endDate } = selectedDuration 
     ? calculateMembershipDates(membership.id, selectedDuration, userMemberships)
@@ -440,7 +438,7 @@ export default function MembershipPurchase({ membership, userEmail, userMembersh
                   name="duration"
                   value={option.months}
                   checked={selectedDuration === option.months}
-                  onChange={(e) => setSelectedDuration(Number(e.target.value))}
+                  onChange={(e) => handleDurationChange(Number(e.target.value))}
                   className="sr-only"
                 />
                 <div className="flex w-full justify-between">
@@ -491,10 +489,7 @@ export default function MembershipPurchase({ membership, userEmail, userMembersh
                   checked={paymentOption === 'assistance'}
                   onChange={() => {
                     setPaymentOption('assistance')
-                    if (selectedPrice) {
-                      const defaultAssistance = (selectedPrice / 100 * 0.5).toFixed(2)
-                      setAssistanceAmount(defaultAssistance)
-                    }
+                    setDefaultAssistanceAmount(selectedPrice)
                   }}
                   className="sr-only"
                 />

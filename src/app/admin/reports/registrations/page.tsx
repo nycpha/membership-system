@@ -142,41 +142,40 @@ export default function RegistrationReportsPage() {
   }
 
   useEffect(() => {
+    const fetchRegistrations = async () => {
+      try {
+        const response = await fetch('/api/admin/reports/registrations')
+        if (!response.ok) throw new Error('Failed to fetch registrations')
+        const result = await response.json()
+        setRegistrations(result.data || [])
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'An error occurred')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    const fetchSeasons = async () => {
+      const supabase = createClient()
+      const { data } = await supabase
+        .from('seasons')
+        .select('id, name, start_date, end_date')
+        .order('start_date', { ascending: false })
+
+      const seasonSummaries: SeasonSummary[] = (data || []).map(s => ({
+        id: s.id,
+        name: s.name,
+        startDate: s.start_date,
+        endDate: s.end_date
+      }))
+
+      setSeasons(seasonSummaries)
+      setSelectedSeason(prev => prev || getDefaultSeasonId(seasonSummaries) || '')
+    }
+
     fetchRegistrations()
     fetchSeasons()
   }, [])
-
-  const fetchRegistrations = async () => {
-    try {
-      setError(null)
-      const response = await fetch('/api/admin/reports/registrations')
-      if (!response.ok) throw new Error('Failed to fetch registrations')
-      const result = await response.json()
-      setRegistrations(result.data || [])
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const fetchSeasons = async () => {
-    const supabase = createClient()
-    const { data } = await supabase
-      .from('seasons')
-      .select('id, name, start_date, end_date')
-      .order('start_date', { ascending: false })
-
-    const seasonSummaries: SeasonSummary[] = (data || []).map(s => ({
-      id: s.id,
-      name: s.name,
-      startDate: s.start_date,
-      endDate: s.end_date
-    }))
-
-    setSeasons(seasonSummaries)
-    setSelectedSeason(prev => prev || getDefaultSeasonId(seasonSummaries) || '')
-  }
 
   const toggleExpanded = useCallback((id: string) => {
     setExpandedIds(prev => {
