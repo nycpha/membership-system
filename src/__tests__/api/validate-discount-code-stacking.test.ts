@@ -24,6 +24,7 @@ function chain(result: Result) {
   const c: Record<string, unknown> = {}
   ;['select', 'eq', 'in'].forEach(m => { c[m] = jest.fn(() => c) })
   c.single = jest.fn(() => Promise.resolve(result))
+  c.maybeSingle = jest.fn(() => Promise.resolve(result))
   c.then = (res: (v: Result) => unknown, rej?: (e: unknown) => unknown) => Promise.resolve(result).then(res, rej)
   return c
 }
