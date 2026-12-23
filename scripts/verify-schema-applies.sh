@@ -297,4 +297,7 @@ psql -q -d "$DB" -v ON_ERROR_STOP=1 -f "$REPO_ROOT/scripts/tests/member-write-ac
 echo "==> Member read access DB checks"
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f "$REPO_ROOT/scripts/tests/member-read-access-db-test.sql"
 
+echo "==> RLS policy shape checks (#522)"
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f "$REPO_ROOT/scripts/tests/rls-policy-shape-db-test.sql"
+
 echo "==> schema.sql applies cleanly"

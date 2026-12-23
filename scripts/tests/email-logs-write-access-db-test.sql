@@ -75,34 +75,19 @@ BEGIN
 END $$;
 RESET ROLE;
 
--- No permissive write policy may remain on email_logs.
--- The admin policy must be SELECT-only (not FOR ALL / INSERT / UPDATE / DELETE).
+-- email_logs has read policies only (no FOR ALL / INSERT / UPDATE / DELETE).
 DO $$
 DECLARE bad text;
-DECLARE admin_cmd text;
 BEGIN
-  SELECT string_agg(policyname, '; ') INTO bad
+  SELECT string_agg(policyname || ' (' || cmd || ')', '; ') INTO bad
     FROM pg_policies
-   WHERE schemaname = 'public' AND tablename = 'email_logs'
-     AND cmd IN ('INSERT', 'UPDATE', 'DELETE', 'ALL')
-     AND (coalesce(qual, '') = 'true' OR coalesce(with_check, '') = 'true'
-          OR policyname = 'Admins can view all email logs');
+   WHERE schemaname = 'public' AND tablename = 'email_logs' AND cmd <> 'SELECT';
   IF bad IS NOT NULL THEN
-    RAISE EXCEPTION 'permissive or non-SELECT email_logs write policies remain: %', bad;
-  END IF;
-
-  SELECT cmd INTO admin_cmd
-    FROM pg_policies
-   WHERE schemaname = 'public' AND tablename = 'email_logs'
-     AND policyname = 'Admins can view all email logs';
-  IF admin_cmd IS DISTINCT FROM 'SELECT' THEN
-    RAISE EXCEPTION 'Admins can view all email logs must be SELECT (saw %)', admin_cmd;
+    RAISE EXCEPTION 'non-SELECT email_logs policies remain: %', bad;
   END IF;
 END $$;
 
--- service_role: unaffected. On Supabase service_role has BYPASSRLS; the CI
--- stub role does not, so give it that for this (rolled-back) transaction.
-ALTER ROLE service_role BYPASSRLS;
+-- service_role: unaffected.
 SET LOCAL ROLE service_role;
 INSERT INTO public.email_logs (user_id, email_address, event_type, subject, status)
 VALUES ('00000000-0000-4000-8000-000000000011', 'member@example.test', 'test', 'Server', 'pending');
