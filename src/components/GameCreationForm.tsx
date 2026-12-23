@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { convertToNYTimezone } from '@/lib/date-utils'
 import { useToast } from '@/contexts/ToastContext'
 import EventDateTimeInput from '@/components/EventDateTimeInput'
@@ -32,14 +32,10 @@ export default function GameCreationForm({
   const [durationMinutes, setDurationMinutes] = useState('90') // Default to 90 minutes for games
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [showDescriptionWarning, setShowDescriptionWarning] = useState(false)
   const { showSuccess, showError } = useToast()
 
-  // Watch for changes to both gameDate and gameDescription to show/hide warning
-  useEffect(() => {
-    // Only show warning if date is set but description is empty
-    setShowDescriptionWarning(gameDate !== '' && gameDescription.trim() === '')
-  }, [gameDate, gameDescription])
+  // Only show warning if date is set but description is empty
+  const showDescriptionWarning = gameDate !== '' && gameDescription.trim() === ''
 
   const handleDateChange = (newDate: string) => {
     setGameDate(newDate)
@@ -109,7 +105,6 @@ export default function GameCreationForm({
       setGameDate('')
       setDurationMinutes('90') // Reset to default
       setError('') // Clear any previous errors
-      setShowDescriptionWarning(false) // Clear warning
 
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to create game'

@@ -98,25 +98,25 @@ export default function SavedPaymentConfirmation({
   }, [activeExpiresAt, onTimerExpired])
 
   useEffect(() => {
+    const fetchPaymentMethodInfo = async () => {
+      try {
+        const response = await fetch('/api/user-payment-method')
+        if (response.ok) {
+          const data = await response.json()
+          setPaymentInfo(extractPaymentMethodInfo(data))
+        } else {
+          setPaymentInfo({ hasPaymentMethod: false })
+        }
+      } catch (error) {
+        logger.logPaymentProcessing('fetch-payment-method-error', 'Error fetching payment method', { error: error instanceof Error ? error.message : String(error) }, 'error')
+        setPaymentInfo({ hasPaymentMethod: false })
+      } finally {
+        setLoading(false)
+      }
+    }
+
     fetchPaymentMethodInfo()
   }, [])
-
-  const fetchPaymentMethodInfo = async () => {
-    try {
-      const response = await fetch('/api/user-payment-method')
-      if (response.ok) {
-        const data = await response.json()
-        setPaymentInfo(extractPaymentMethodInfo(data))
-      } else {
-        setPaymentInfo({ hasPaymentMethod: false })
-      }
-    } catch (error) {
-      logger.logPaymentProcessing('fetch-payment-method-error', 'Error fetching payment method', { error: error instanceof Error ? error.message : String(error) }, 'error')
-      setPaymentInfo({ hasPaymentMethod: false })
-    } finally {
-      setLoading(false)
-    }
-  }
 
   const handleConfirmPayment = async () => {
     if (!stripe || !clientSecret || !paymentMethodId) {

@@ -37,6 +37,25 @@ interface PaymentFormProps {
   shouldSavePaymentMethod?: boolean
 }
 
+// Loading skeleton for payment form
+const PaymentFormSkeleton = () => (
+  <div className="space-y-4 animate-pulse">
+    <div className="space-y-3">
+      <div className="h-4 bg-gray-200 rounded w-24"></div>
+      <div className="h-12 bg-gray-200 rounded"></div>
+    </div>
+    <div className="space-y-3">
+      <div className="h-4 bg-gray-200 rounded w-32"></div>
+      <div className="h-12 bg-gray-200 rounded"></div>
+    </div>
+    <div className="space-y-3">
+      <div className="h-4 bg-gray-200 rounded w-20"></div>
+      <div className="h-12 bg-gray-200 rounded"></div>
+    </div>
+    <div className="h-12 bg-gray-300 rounded"></div>
+  </div>
+)
+
 export default function PaymentForm({
   membershipId,
   durationMonths,
@@ -309,25 +328,6 @@ export default function PaymentForm({
       setIsLoading(false)
     }
   }
-
-  // Loading skeleton for payment form
-  const PaymentFormSkeleton = () => (
-    <div className="space-y-4 animate-pulse">
-      <div className="space-y-3">
-        <div className="h-4 bg-gray-200 rounded w-24"></div>
-        <div className="h-12 bg-gray-200 rounded"></div>
-      </div>
-      <div className="space-y-3">
-        <div className="h-4 bg-gray-200 rounded w-32"></div>
-        <div className="h-12 bg-gray-200 rounded"></div>
-      </div>
-      <div className="space-y-3">
-        <div className="h-4 bg-gray-200 rounded w-20"></div>
-        <div className="h-12 bg-gray-200 rounded"></div>
-      </div>
-      <div className="h-12 bg-gray-300 rounded"></div>
-    </div>
-  )
 
   if (!stripe || !elements) {
     return (

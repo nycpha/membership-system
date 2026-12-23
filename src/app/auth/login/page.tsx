@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import Image from 'next/image'
 import { KeyRound } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -10,6 +10,7 @@ import { isWebAuthnSupported, isUserCancelledError, isUnsupportedOriginError } f
 import { getAuthErrorMessage, SIGN_IN_EMAIL_ERROR, SIGN_IN_OAUTH_ERROR } from '@/lib/auth-errors'
 import PasskeyRemovalHelpDialog from '@/components/PasskeyRemovalHelpDialog'
 import { logger } from '@/lib/logging/logger'
+import { useHydrated } from '@/hooks/useHydrated'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -18,17 +19,12 @@ export default function LoginPage() {
   const [message, setMessage] = useState('')
   const [authMethod, setAuthMethod] = useState<'magic' | 'otp'>('magic')
   const [showMagicLinkWarning, setShowMagicLinkWarning] = useState(false)
-  const [webauthnSupported, setWebauthnSupported] = useState(false)
+  const webauthnSupported = useHydrated() && isWebAuthnSupported()
   const [showPasskeyHelp, setShowPasskeyHelp] = useState(false)
   const [showRemovalHelp, setShowRemovalHelp] = useState(false)
   const router = useRouter()
   const supabase = createClient()
   const { showSuccess, showError } = useToast()
-
-  // Set in an effect to avoid a hydration mismatch on the SSR'd page
-  useEffect(() => {
-    setWebauthnSupported(isWebAuthnSupported())
-  }, [])
 
   // Email validation function
   const isValidEmail = (email: string) => {

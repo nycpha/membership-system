@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { getLgbtqStatusLabel, getLgbtqStatusStyles, getGoalieStatusLabel, getGoalieStatusStyles } from '@/lib/user-attributes'
@@ -127,16 +127,8 @@ export default function RegistrationDetailPage() {
   const [goalieFilter, setGoalieFilter] = useState<GoalieFilter | null>(null)
   const [statusFilter, setStatusFilter] = useState<'roster' | 'alternate' | 'waitlist' | null>(null)
 
-  useEffect(() => {
-    if (registrationId) {
-      fetchRegistrationData(registrationId)
-    }
-  }, [registrationId])
-
-  const fetchRegistrationData = async (id: string) => {
+  const fetchRegistrationData = useCallback(async (id: string) => {
     try {
-      setLoading(true)
-      setError(null)
       const response = await fetch(`/api/admin/reports/registrations?registrationId=${id}`)
       if (!response.ok) {
         throw new Error('Failed to fetch registration data')
@@ -156,6 +148,19 @@ export default function RegistrationDetailPage() {
     } finally {
       setLoading(false)
     }
+  }, [])
+
+  useEffect(() => {
+    const loadInitialData = async () => {
+      if (registrationId) await fetchRegistrationData(registrationId)
+    }
+    loadInitialData()
+  }, [registrationId, fetchRegistrationData])
+
+  const refreshRegistrationData = () => {
+    setLoading(true)
+    setError(null)
+    fetchRegistrationData(registrationId)
   }
 
   const formatCurrency = (amount: number) => `$${(amount / 100).toFixed(2)}`
@@ -908,7 +913,7 @@ export default function RegistrationDetailPage() {
                                   the waitlist for <strong>{waitlist.category_name}</strong>? They will be notified by email.
                                 </p>
                               }
-                              onRemoved={() => fetchRegistrationData(registrationId)}
+                              onRemoved={refreshRegistrationData}
                             />
                           </div>
                         </td>
@@ -1090,7 +1095,7 @@ export default function RegistrationDetailPage() {
           onSuccess={() => {
             setShowWaitlistSelectionModal(false)
             setSelectedWaitlistEntry(null)
-            fetchRegistrationData(registrationId)
+            refreshRegistrationData()
           }}
           onCancel={() => {
             setShowWaitlistSelectionModal(false)

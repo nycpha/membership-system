@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatAmount } from '@/lib/format-utils'
 import { formatDateString } from '@/lib/date-utils'
@@ -39,11 +39,7 @@ export default function UserPaymentPlansSection() {
   // Synchronous in-flight guard: state updates aren't visible to a second click in the same frame.
   const payoffInFlight = useRef(false)
 
-  useEffect(() => {
-    fetchPaymentPlans()
-  }, [])
-
-  const fetchPaymentPlans = async () => {
+  const fetchPaymentPlans = useCallback(async () => {
     try {
       const response = await fetch('/api/user/payment-plans')
 
@@ -59,7 +55,14 @@ export default function UserPaymentPlansSection() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    const loadInitialData = async () => {
+      await fetchPaymentPlans()
+    }
+    loadInitialData()
+  }, [fetchPaymentPlans])
 
   const handlePayRemainingClick = (planId: string, remainingAmount: number) => {
     setSelectedPlan({ id: planId, amount: remainingAmount })

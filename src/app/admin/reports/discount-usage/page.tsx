@@ -54,26 +54,24 @@ export default function DiscountUsageReportPage() {
   const [expandedUsers, setExpandedUsers] = useState<Set<string>>(new Set())
 
   useEffect(() => {
+    const fetchReportData = async () => {
+      try {
+        const response = await fetch('/api/admin/reports/discount-usage')
+        if (!response.ok) {
+          throw new Error('Failed to fetch discount usage data')
+        }
+        const data = await response.json()
+        setReportData(data)
+      } catch (err) {
+        logger.logAdminAction('fetch-discount-usage-report', 'Error fetching discount usage data', { error: err instanceof Error ? err.message : String(err) }, undefined, 'error')
+        setError('Failed to load discount usage data')
+      } finally {
+        setLoading(false)
+      }
+    }
+
     fetchReportData()
   }, [])
-
-  const fetchReportData = async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const response = await fetch('/api/admin/reports/discount-usage')
-      if (!response.ok) {
-        throw new Error('Failed to fetch discount usage data')
-      }
-      const data = await response.json()
-      setReportData(data)
-    } catch (err) {
-      logger.logAdminAction('fetch-discount-usage-report', 'Error fetching discount usage data', { error: err instanceof Error ? err.message : String(err) }, undefined, 'error')
-      setError('Failed to load discount usage data')
-    } finally {
-      setLoading(false)
-    }
-  }
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {

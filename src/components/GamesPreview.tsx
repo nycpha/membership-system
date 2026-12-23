@@ -35,7 +35,10 @@ export default function GamesPreview({ registrationId }: GamesPreviewProps) {
   }, [registrationId])
 
   useEffect(() => {
-    fetchGames()
+    const loadInitialData = async () => {
+      await fetchGames()
+    }
+    loadInitialData()
   }, [fetchGames])
 
   const handleGameCreated = (newGame: Game) => {
