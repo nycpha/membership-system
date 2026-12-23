@@ -83,7 +83,7 @@ describe('/api/validate-discount-code POST', () => {
       select: jest.fn().mockReturnValue({
         eq: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
-            single: jest.fn().mockResolvedValue({
+            maybeSingle: jest.fn().mockResolvedValue({
               data: {
                 id: 'code-1',
                 code: 'SUMMER20',
@@ -150,7 +150,7 @@ describe('/api/validate-discount-code POST', () => {
       select: jest.fn().mockReturnValue({
         eq: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
-            single: jest.fn().mockResolvedValue({
+            maybeSingle: jest.fn().mockResolvedValue({
               data: {
                 id: 'code-1',
                 code: 'SUMMER20',
@@ -206,7 +206,7 @@ describe('/api/validate-discount-code POST', () => {
       select: jest.fn().mockReturnValue({
         eq: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
-            single: jest.fn().mockResolvedValue({
+            maybeSingle: jest.fn().mockResolvedValue({
               data: {
                 id: 'code-1',
                 code: 'SUMMER20',
@@ -287,7 +287,7 @@ describe('/api/validate-discount-code POST', () => {
       select: jest.fn().mockReturnValue({
         eq: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
-            single: jest.fn().mockResolvedValue({
+            maybeSingle: jest.fn().mockResolvedValue({
               data: {
                 id: 'code-pride',
                 code: 'PRIDE',
@@ -349,7 +349,7 @@ describe('/api/validate-discount-code POST', () => {
       select: jest.fn().mockReturnValue({
         eq: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
-            single: jest.fn().mockResolvedValue({
+            maybeSingle: jest.fn().mockResolvedValue({
               data: {
                 id: 'code-1',
                 code: 'SUMMER20',
@@ -429,7 +429,7 @@ describe('/api/validate-discount-code POST', () => {
       select: jest.fn().mockReturnValue({
         eq: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
-            single: jest.fn().mockResolvedValue({
+            maybeSingle: jest.fn().mockResolvedValue({
               data: {
                 id: 'code-1',
                 code: 'SUMMER20',
@@ -510,7 +510,7 @@ describe('/api/validate-discount-code POST', () => {
       select: jest.fn().mockReturnValue({
         eq: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
-            single: jest.fn().mockResolvedValue({
+            maybeSingle: jest.fn().mockResolvedValue({
               data: {
                 id: 'code-pride',
                 code: 'PRIDE',
@@ -578,7 +578,7 @@ describe('/api/validate-discount-code POST', () => {
       select: jest.fn().mockReturnValue({
         eq: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
-            single: jest.fn().mockResolvedValue({
+            maybeSingle: jest.fn().mockResolvedValue({
               data: {
                 id: 'code-pride',
                 code: 'PRIDE',
@@ -674,7 +674,7 @@ describe('/api/validate-discount-code POST', () => {
       select: jest.fn().mockReturnValue({
         eq: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
-            single: jest.fn().mockResolvedValue({
+            maybeSingle: jest.fn().mockResolvedValue({
               data: {
                 id: 'code-pride',
                 code: 'PRIDEAID',
@@ -765,7 +765,7 @@ describe('/api/validate-discount-code POST', () => {
       select: jest.fn().mockReturnValue({
         eq: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
-            single: jest.fn().mockResolvedValue({
+            maybeSingle: jest.fn().mockResolvedValue({
               data: {
                 id: 'code-pride',
                 code: 'PRIDE',
@@ -848,7 +848,7 @@ describe('/api/validate-discount-code POST', () => {
       select: jest.fn().mockReturnValue({
         eq: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
-            single: jest.fn().mockResolvedValue({
+            maybeSingle: jest.fn().mockResolvedValue({
               data: {
                 id: 'code-pride75',
                 code: 'PRIDE75',

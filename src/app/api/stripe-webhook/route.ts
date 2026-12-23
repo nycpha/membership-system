@@ -373,7 +373,7 @@ async function handleRegistrationPayment(supabase: SupabaseClient, paymentIntent
     .eq('user_id', userId)
     .eq('registration_id', registrationId)
     .eq('payment_status', 'paid')
-    .single()
+    .maybeSingle()
 
   if (existingPaidRegistration) {
     logger.logPaymentProcessing('registration-already-paid', 'Registration already paid, using existing record', { registrationId: existingPaidRegistration.id }, 'debug')
@@ -1408,7 +1408,7 @@ export async function POST(request: NextRequest) {
               .eq('user_id', paymentIntent.metadata.userId)
               .eq('registration_id', paymentIntent.metadata.registrationId)
               .eq('payment_status', 'paid')
-              .single()
+              .maybeSingle()
 
             if (existingPaidRegistration) {
               logger.logPaymentProcessing('payment-plan-registration-already-paid', 'Payment plan registration already paid (idempotent webhook), using existing record', { paymentIntentId: paymentIntent.id, registrationId: existingPaidRegistration.id }, 'debug')
