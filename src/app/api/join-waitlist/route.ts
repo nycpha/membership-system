@@ -254,7 +254,7 @@ export async function POST(request: NextRequest) {
       .eq('user_id', user.id)
       .eq('registration_id', registrationId)
       .eq('payment_status', 'paid')
-      .single()
+      .maybeSingle()
 
     if (existingRegistration) {
       return NextResponse.json({ 

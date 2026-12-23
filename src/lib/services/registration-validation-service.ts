@@ -60,14 +60,10 @@ export class RegistrationValidationService {
         .eq('user_id', userId)
         .eq('registration_id', registrationId)
         .eq('payment_status', 'paid')
-        .single()
+        .maybeSingle()
 
+      // maybeSingle() returns null data and no error when there is no paid row
       if (error) {
-        // PGRST116 = no rows returned (which is what we want)
-        if (error.code === 'PGRST116') {
-          return { canRegister: true }
-        }
-        // Other errors should be handled
         throw error
       }
 

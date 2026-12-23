@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
       `)
       .eq('code', code.toUpperCase().trim())
       .eq('is_active', true)
-      .single()
+      .maybeSingle()
 
     if (codeError || !discountCodeData) {
       const result: DiscountValidationResult = {

@@ -37,9 +37,9 @@ describe('RegistrationValidationService', () => {
           eq: jest.fn().mockReturnValue({
             eq: jest.fn().mockReturnValue({
               eq: jest.fn().mockReturnValue({
-                single: jest.fn().mockResolvedValue({
+                maybeSingle: jest.fn().mockResolvedValue({
                   data: null,
-                  error: { code: 'PGRST116' } // No rows returned
+                  error: null // No rows returned
                 })
               })
             })
@@ -72,7 +72,7 @@ describe('RegistrationValidationService', () => {
           eq: jest.fn().mockReturnValue({
             eq: jest.fn().mockReturnValue({
               eq: jest.fn().mockReturnValue({
-                single: jest.fn().mockResolvedValue({
+                maybeSingle: jest.fn().mockResolvedValue({
                   data: existingReg,
                   error: null
                 })
@@ -101,9 +101,9 @@ describe('RegistrationValidationService', () => {
           eq: jest.fn().mockReturnValue({
             eq: jest.fn().mockReturnValue({
               eq: jest.fn().mockReturnValue({
-                single: jest.fn().mockResolvedValue({
+                maybeSingle: jest.fn().mockResolvedValue({
                   data: null,
-                  error: { code: 'PGRST116' } // No paid registration found
+                  error: null // No paid registration found
                 })
               })
             })
@@ -128,7 +128,7 @@ describe('RegistrationValidationService', () => {
           eq: jest.fn().mockReturnValue({
             eq: jest.fn().mockReturnValue({
               eq: jest.fn().mockReturnValue({
-                single: jest.fn().mockResolvedValue({
+                maybeSingle: jest.fn().mockResolvedValue({
                   data: null,
                   error: { code: 'PGRST500', message: 'Database connection error' }
                 })

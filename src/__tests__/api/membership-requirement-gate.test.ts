@@ -389,7 +389,7 @@ describe('membership requirement gate - route enforcement', () => {
           eq: jest.fn().mockReturnValue({
             eq: jest.fn().mockReturnValue({
               eq: jest.fn().mockReturnValue({
-                single: jest.fn().mockResolvedValue({ data: null, error: { code: 'PGRST116' } })
+                maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null })
               })
             })
           })
