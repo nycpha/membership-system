@@ -30,9 +30,14 @@ async function logEvent(
 }
 
 /**
- * Send confirmation email to both old and new addresses
+ * Send an email-change confirmation to one address.
+ *
+ * `userId` is the member whose email changed, including for the copy sent to
+ * SUPPORT_EMAIL: `email_logs.user_id` is a NOT NULL uuid, and a send that fails
+ * is only retried by the email cron if its row was inserted.
  */
 async function sendConfirmationEmail(
+  userId: string,
   email: string,
   firstName: string,
   oldEmail: string,
@@ -51,7 +56,7 @@ async function sendConfirmationEmail(
   const { EMAIL_EVENTS } = await import('@/lib/email/service')
 
   await emailService.sendEmailImmediately({
-    userId: '',
+    userId,
     email,
     eventType: EMAIL_EVENTS.EMAIL_CHANGE_CONFIRMED,
     subject: 'Your email address has been updated',
@@ -220,8 +225,8 @@ export async function POST(request: NextRequest) {
     // Send confirmation emails to both addresses
     const userFirstName = user.first_name || 'User'
     try {
-      await sendConfirmationEmail(oldEmail, userFirstName, oldEmail, newEmail, googleAuthWarning)
-      await sendConfirmationEmail(newEmail, userFirstName, oldEmail, newEmail, googleAuthWarning)
+      await sendConfirmationEmail(user.id, oldEmail, userFirstName, oldEmail, newEmail, googleAuthWarning)
+      await sendConfirmationEmail(user.id, newEmail, userFirstName, oldEmail, newEmail, googleAuthWarning)
     } catch (emailError) {
       logger.logSystem('email-change-confirmation-send-error', 'Error sending confirmation emails for email change', { userId: user.id, error: emailError instanceof Error ? emailError.message : String(emailError) }, 'error')
       // Don't fail the request, just log
@@ -232,7 +237,7 @@ export async function POST(request: NextRequest) {
     if (supportEmail) {
       try {
         const adminFirstName = `${userFirstName} (${oldEmail})`
-        await sendConfirmationEmail(supportEmail, adminFirstName, oldEmail, newEmail, googleAuthWarning)
+        await sendConfirmationEmail(user.id, supportEmail, adminFirstName, oldEmail, newEmail, googleAuthWarning)
       } catch (adminEmailError) {
         logger.logSystem('email-change-admin-notification-error', 'Error sending admin notification for email change', { userId: user.id, error: adminEmailError instanceof Error ? adminEmailError.message : String(adminEmailError) }, 'warn')
         // Don't fail the request, just log

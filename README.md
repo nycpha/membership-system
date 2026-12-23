@@ -1181,7 +1181,7 @@ The Hockey Association Team
 - `firstName` - User's first name (formatted as "FirstName (old@email.com)" for admin notifications)
 - `oldEmail` - Previous email address
 - `newEmail` - New email address
-- `googleAuthWarning` - Warning message if Google OAuth email differs from new email (empty string if no mismatch)
+- `googleAuthWarning` - Warning message if Google OAuth email differs from new email (empty string if no mismatch). Mark it **optional** in Loops: Loops rejects the send with a 400 when a required variable is empty
 - `supportEmail` - Support contact email
 - `organizationName` - Organization name
 
